@@ -1,0 +1,13 @@
+run_id: demo
+dataset: mmlu_pro
+source: demo.jsonl
+split_seed: 42
+characterization_fraction: 0.5
+models:
+  - {name: alpha, family: a, revision: mock-v1}
+  - {name: beta, family: b, revision: mock-v1}
+  - {name: gamma, family: c, revision: mock-v1}
+protocols:
+  - {name: simultaneous, revision_rounds: 3, sizes: [2, 3]}
+  - {name: sequential, revision_rounds: 3, sizes: [3]}
+  - {name: short, revision_rounds: 1, sizes: [3]}
