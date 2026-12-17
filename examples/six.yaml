@@ -1,0 +1,12 @@
+run_id: six
+dataset: mmlu_pro
+source: demo.jsonl
+models:
+  - {name: alpha, family: a, revision: mock-v1}
+  - {name: beta, family: b, revision: mock-v1}
+  - {name: gamma, family: c, revision: mock-v1}
+  - {name: delta, family: d, revision: mock-v1}
+  - {name: epsilon, family: e, revision: mock-v1}
+  - {name: zeta, family: f, revision: mock-v1}
+protocols:
+  - {name: simultaneous, revision_rounds: 3, sizes: [2, 3]}

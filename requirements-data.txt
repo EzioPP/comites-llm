@@ -1,0 +1,4 @@
+-r requirements.txt
+datasets>=3
+huggingface-hub>=0.24
+pyarrow>=17

@@ -3,6 +3,7 @@ import re
 import sqlite3
 from collections import Counter, defaultdict
 from fractions import Fraction
+from itertools import combinations
 from pathlib import Path
 
 from .plan import Config, Item, Task, encode, plan
@@ -56,6 +57,7 @@ def report(directory):
     names = [m.name for m in cfg.models]
     scores = defaultdict(Counter)
     influence = defaultdict(Counter)
+    diversity = defaultdict(Counter)
     quality = defaultdict(Counter)
     individual = Counter()
     by_group = defaultdict(Counter)
@@ -101,6 +103,17 @@ def report(directory):
                 s["correct"] += int(initial(m) == gold[i])
                 s["consistency_correct"] += int(consistency(m) == gold[i])
             if char:
+                for a, b in combinations(names, 2):
+                    x, y = initial(a), initial(b)
+                    d = diversity[a, b]
+                    if x is None or y is None:
+                        d["excluded"] += 1
+                        continue
+                    d["n"] += 1
+                    d["different"] += int(x != y)
+                    d["a_correct"] += int(x == gold[i])
+                    d["b_correct"] += int(y == gold[i])
+                    d["same_status"] += int((x == gold[i]) == (y == gold[i]))
                 for a in names:
                     for b in names:
                         if a == b:
@@ -135,6 +148,13 @@ def report(directory):
                 s["n"] += 1
                 for key in ("correct","tie","initial_correct","best_correct","consistency_correct"):
                     s[key] += int(row[key])
+    for d in diversity.values():
+        n = d["n"]
+        d["disagreement"] = d["different"]/n if n else None
+        a, b = d["a_correct"], d["b_correct"]
+        expected = a*b + (n-a)*(n-b)
+        d["kappa"] = ((n*d["same_status"]-expected)/(n*n-expected)
+                      if n*n != expected else None)
     for s in influence.values():
         for k in ("incorporation","resistance"):
             n = s[k+"_n"]
@@ -149,6 +169,7 @@ def report(directory):
     result = dict(live=manifest["live"], attempts=attempts, quality=quality,
                   individual=[dict(split=k,model=m,accuracy=s["correct"]/s["n"],**s)
                               for (k,m),s in scores.items()],
+                  diversity=[dict(members=ms,**s) for ms,s in diversity.items()],
                   influence=[dict(sender=a,receiver=b,**s) for (a,b),s in influence.items()],
                   committees=[dict(protocol=p,members=ms,**s) for (p,ms),s in committees.items()])
     (directory / "report.json").write_text(encode(result)+"\n")

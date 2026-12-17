@@ -13,6 +13,7 @@ def main():
     parser.add_argument("path", help="YAML para plan/run ou diretório da execução para report")
     parser.add_argument("--live", action="store_true", help="Enviar requisições aos endpoints")
     parser.add_argument("--root", default="runs")
+    parser.add_argument("--batch-items", type=int, help="Agrupar questões por modelo e dependências")
     args = parser.parse_args()
     if args.action == "report":
         print(encode(report(args.path)))
@@ -25,7 +26,7 @@ def main():
     print(encode(dict(characterization=sum(split.values()), evaluation=len(items)-sum(split.values()),
                       phases=counts, total=counts.total(), live=args.live)), flush=True)
     if args.action == "run":
-        print(encode(asyncio.run(run(cfg, items, split, args.root, args.live))))
+        print(encode(asyncio.run(run(cfg, items, split, args.root, args.live, args.batch_items))))
 
 
 if __name__ == "__main__":

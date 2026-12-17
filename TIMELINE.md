@@ -8,6 +8,12 @@ O [calendário oficial](https://icml.cc/Conferences/2027/Dates) recomenda criar 
 
 **Metas internas em horário de Brasília** — enviar o resumo em 13/01 e o artigo em 21/01. Reservar os dias dos prazos oficiais para contingências.
 
+## Avanços de engenharia em 17/12
+
+- [x] Importador de MMLU-Pro e checagem de gabaritos testados com registros sintéticos. Validação na fonte real pendente.
+- [x] [Execução agrupada em uma GPU](LOCAL.md) validada em simulação. Medição na GPU pendente.
+- [x] Análise exploratória de RQ3 e RQ4 com 20 trios simulados, incluindo testes de separação entre treino e avaliação.
+
 ## Próximas 48 horas · 18 e 19/12
 
 - [ ] **Infraestrutura** — escolher três famílias, fixar revisões, confirmar GPU ou API, acesso e teto de gasto. Validar uma requisição por modelo, incluindo seed, formato de saída e uso de tokens.

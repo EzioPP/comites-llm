@@ -64,8 +64,36 @@ O relatório funciona offline e recusa execuções incompletas. A referência de
 
 ## Escopo do piloto
 
-A entrada é JSONL normalizado. Ainda faltam importadores dos datasets originais, exportação Parquet, equivalência simbólica geral e análises preditivas com validação cruzada e bootstrap. Um trio único permite verificar a execução, mas é insuficiente para testar RQ3 e RQ4. Os testes HTTP usam transporte simulado.
+A entrada é JSONL normalizado. Ainda faltam importadores dos demais benchmarks, exportação Parquet, equivalência simbólica geral e bootstrap. Um trio único permite verificar a execução, mas é insuficiente para testar RQ3 e RQ4. Os testes HTTP usam transporte simulado.
 
 ## Git local
 
 Neste ambiente a pasta `.git` está montada somente para leitura. O repositório usa `.git-local/` e o script `./git-local` na raiz. Exemplos de uso são `./git-local status` e `./git-local log --oneline`. Para trabalhar em outra pasta com Git convencional, execute `git clone .git-local ../comites` em um local com permissão de escrita e use `git` no clone.
+
+## Importação de MMLU-Pro
+
+O [dataset do TIGER-Lab](https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro) pode ser importado remotamente ou por arquivo original. JSONL local usa as dependências básicas. Download e Parquet exigem as dependências adicionais.
+
+```bash
+python -m pip install -r requirements-data.txt
+python -m harness.mmlu data/smoke.jsonl --split validation --count 10
+python -m harness plan examples/smoke.yaml
+python -m harness.mmlu data/pilot.jsonl --split test --count 100 --exclude data/smoke.jsonl
+```
+
+Para um arquivo local, acrescente `--input caminho/arquivo.jsonl` ou `--input caminho/arquivo.parquet` e declare a divisão correta. O importador exige concordância entre letra e índice, preserva a ordem das opções, descarta explicações e alterna áreas com semente fixa. O arquivo .meta.json registra origem, amostragem e hash. Use `--revision` para fixar o commit remoto. A exclusão detecta enunciados iguais após normalizar espaços e caixa. Paráfrases precisam de agrupamento adicional. Os 100 itens do piloto saem da divisão test e devem ser excluídos da coleta definitiva se orientarem ajustes.
+
+Para o piloto em GPU única consulte o [guia local](LOCAL.md). A opção `--batch-items 10` em run agrupa chamadas por modelo respeitando as dependências.
+
+## Previsão exploratória de trios
+
+```bash
+python -m harness run examples/six.yaml --batch-items 8
+python -m harness.predict runs/six
+```
+
+O exemplo simula seis famílias. O arquivo predictions-simultaneous.json contém as características por trio, as previsões individuais e os resultados para acurácia e ganho em pontos percentuais. Use `--protocol` para selecionar outro protocolo já executado. Cada análise ajusta e avalia o mesmo protocolo.
+
+A regressão ridge com penalização 1 usa três blocos cumulativos. O primeiro inclui acurácia média e máxima, discordância de respostas e kappa de acerto/erro. O segundo acrescenta incorporação e resistência agregadas por receptor em toda a caracterização. O terceiro acrescenta ganho médio dos pares e assimetria absoluta nas duas taxas. As médias usam valores definidos. Imputação por média e padronização usam só trios de treino. Quando a coluna toda é ausente no treino, seu coeficiente é zero.
+
+Na validação por família, todas as composições com a família reservada ficam fora do ajuste. As medições individuais e de pares dessa família permanecem disponíveis na caracterização. Para pontuar cada trio uma única vez, calcula-se a média das três previsões que o excluem por família. O relatório traz R², Spearman e recuperação dos cinco melhores com crédito fracionário em empates. Os resultados são exploratórios. Ainda faltam estimativa dos efeitos específicos dos pares, intervalos por bootstrap e transferência entre protocolos.

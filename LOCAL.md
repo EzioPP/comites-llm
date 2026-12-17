@@ -1,0 +1,34 @@
+# Inferência local para o piloto
+
+A máquina tem um i9-12900KF, 46 GiB de RAM visíveis e uma GeForce RTX 5060 Ti. Os registros locais de hardware indicam o modelo de 16 GB. O ambiente isolado não acessou a GPU diretamente. Verifique a memória livre e o uso de CUDA no host antes de medir desempenho.
+
+## Primeira configuração
+
+1. Usar uma versão do [llama.cpp com CUDA](https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md) que suporte os três modelos. Começar com Llama-3.1-8B-Instruct, Qwen3.5-9B e Gemma-4-E4B-it em GGUF Q4_K_M, em modo texto. Verificar a disponibilidade e a licença de cada conversão. Registrar a versão do servidor, template, hash dos pesos e configuração de raciocínio por modelo. A comparação vale para essas versões quantizadas.
+2. Manter os pesos no NVMe, em uma pasta exclusiva, e deixar apenas um modelo carregado por vez. Usar o [roteador do llama-server](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) no próprio computador. Começar com dois slots e 16.384 tokens de contexto total. Conferir no log a capacidade efetiva por slot e o descarregamento de camadas na GPU.
+3. Medir uma e duas requisições concorrentes antes de testar quatro. Registrar tokens por segundo agregados, tempo de troca, pico de VRAM, chamadas concluídas por minuto e fração de respostas truncadas por modelo. Se faltar memória, reduzir para um slot e 8.192 tokens totais. Se houver truncamento, revisar os limites antes da coleta principal.
+
+Com o servidor instalado e os arquivos GGUF disponíveis, a sequência sugerida no host é
+
+```bash
+nvidia-smi --query-gpu=name,memory.total,memory.free --format=csv
+llama-server --version
+llama-server --models-dir "$HOME/models/icml" --models-max 1 \
+  --host 127.0.0.1 --port 8080 -ngl 99 -c 16384 -np 2
+```
+
+Em outro terminal, consultar `curl http://127.0.0.1:8080/v1/models`. Copiar `examples/smoke.yaml` para `data/local.yaml`, usar `run_id: smoke_local`, `concurrency: 2` e manter o arquivo de questões gerado pelo importador. Para cada modelo, usar o ID listado pelo servidor em `name`, uma família distinta em `family`, a revisão e hash em `revision` e `http://127.0.0.1:8080/v1/chat/completions` em `endpoint`. A harness envia o campo model para selecionar o GGUF. Confirmar no log que a seleção e a troca funcionam.
+
+```bash
+python -m harness plan data/local.yaml
+time python -m harness run data/local.yaml --live --batch-items 10
+python -m harness report runs/smoke_local
+```
+
+O modo agrupado reúne as tarefas prontas de um mesmo modelo em várias questões. Com três famílias e três revisões simultâneas, dez itens em um lote geram 12 grupos de execução para 345 chamadas. Testar lotes de 25 a 100 itens no piloto. O tamanho do lote define quantas questões entram no planejamento em memória. A concorrência controla quantas chamadas são enviadas ao mesmo tempo. A troca de modelos não altera a ordem experimental das mensagens. A execução padrão sem agrupamento continua disponível para servidores independentes.
+
+## Viabilidade até 07/01
+
+Para oito dias corridos de coleta, admitindo 80% de disponibilidade, restam 552.960 segundos. Pelas [contagens do cronograma](TIMELINE.md), seis famílias exigem 0,319 chamada/s e oito exigem 0,706 chamada/s em média durante o funcionamento. Com 200 tokens de saída por chamada, seriam cerca de 64 ou 141 tokens de saída/s agregados, respectivamente, já incluindo no tempo a leitura dos prompts e a troca de modelos. São metas calculadas, não medições da placa.
+
+Usar o tempo de parede de uma execução sem cache para projetar o prazo. A soma dos tempos individuais no relatório superestima a duração quando há concorrência. Medir também com seis famílias em uma pequena amostra antes de fixar o desenho. Se o ritmo ficar abaixo da meta, reduzir o volume conforme o cronograma ou avaliar outra GPU. Não extrapolar resultados de velocidade de uma única pergunta para toda a coleta.

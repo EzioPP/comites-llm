@@ -1,0 +1,10 @@
+run_id: smoke
+dataset: mmlu_pro
+source: ../data/smoke.jsonl
+split_seed: 42
+models:
+  - {name: alpha, family: a, revision: mock-v1}
+  - {name: beta, family: b, revision: mock-v1}
+  - {name: gamma, family: c, revision: mock-v1}
+protocols:
+  - {name: simultaneous, revision_rounds: 3, sizes: [2, 3]}

@@ -7,6 +7,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from graphlib import TopologicalSorter
 
 from .plan import digest, encode, plan
 
@@ -68,7 +69,31 @@ def setup(root, cfg, items, split, live):
     return db
 
 
-async def run(cfg, items, split, root="runs", live=False):
+def model_batches(cfg, split, batch_items):
+    """Keep the original global order of sequential debates across batch boundaries."""
+    groups = itertools.groupby(plan(cfg, split), lambda pair: pair[0].item)
+    while True:
+        graph = {}
+        for _, group in itertools.islice(groups, batch_items):
+            graph.update(group)
+        if not graph:
+            return
+        sorter = TopologicalSorter(graph)
+        sorter.prepare()
+        waves = []
+        while sorter.is_active():
+            ready = sorter.get_ready()
+            actors = {}
+            for task in ready:
+                actors.setdefault(task.actor, []).append((task, graph[task]))
+            waves.extend(actors.values())
+            sorter.done(*ready)
+        yield waves
+
+
+async def run(cfg, items, split, root="runs", live=False, batch_items=None):
+    if batch_items is not None and batch_items < 1:
+        raise ValueError("batch_items deve ser positivo")
     models = {m.name: m for m in cfg.models}
     if live:
         for m in models.values():
@@ -114,11 +139,17 @@ async def run(cfg, items, split, root="runs", live=False):
             await asyncio.sleep(2**attempt)
 
     try:
-        for _, group in itertools.groupby(plan(cfg, split), lambda pair: pair[0].item):
+        if batch_items is None:
+            batches = ([list(group)] for _, group in
+                       itertools.groupby(plan(cfg, split), lambda pair: pair[0].item))
+        else:
+            batches = model_batches(cfg, split, batch_items)
+        for batch in batches:
             results = {}
-            async with asyncio.TaskGroup() as tasks:
-                for task, deps in group:
-                    results[task] = tasks.create_task(call(task, deps, results))
+            for group in batch:
+                async with asyncio.TaskGroup() as tasks:
+                    for task, deps in group:
+                        results[task] = tasks.create_task(call(task, deps, results))
     finally:
         db.close()
     return stats
