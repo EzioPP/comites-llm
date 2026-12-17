@@ -1,5 +1,7 @@
 # Comitês heterogêneos de LLMs
 
+Veja o [cronograma de pesquisa](TIMELINE.md) para as próximas etapas, decisões de escala e prazos do ICML 2027.
+
 Harness de piloto em Python 3.11+ para medir influência direcionada, debate em pares e desempenho de trios. Consulte o [desenho experimental](<Harness experimental para comitês de LLMs.md>) para as hipóteses e as análises previstas.
 
 ## Executar a demonstração
