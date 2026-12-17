@@ -2,10 +2,22 @@
 
 A máquina tem um i9-12900KF, 46 GiB de RAM visíveis e uma GeForce RTX 5060 Ti. Os registros locais de hardware indicam o modelo de 16 GB. O ambiente isolado não acessou a GPU diretamente. Verifique a memória livre e o uso de CUDA no host antes de medir desempenho.
 
-## Primeira configuração
+## Primeiro teste com Qwen4
 
-1. Usar uma versão do [llama.cpp com CUDA](https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md) que suporte os três modelos. Começar com Llama-3.1-8B-Instruct, Qwen3.5-9B e Gemma-4-E4B-it em GGUF Q4_K_M, em modo texto. Verificar a disponibilidade e a licença de cada conversão. Registrar a versão do servidor, template, hash dos pesos e configuração de raciocínio por modelo. A comparação vale para essas versões quantizadas.
-2. Manter os pesos no NVMe, em uma pasta exclusiva, e deixar apenas um modelo carregado por vez. Usar o [roteador do llama-server](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) no próprio computador. Começar com dois slots e 16.384 tokens de contexto total. Conferir no log a capacidade efetiva por slot e o descarregamento de camadas na GPU.
+No terminal do CachyOS, na raiz do projeto, execute como usuário comum com Python 3.11 ou superior.
+
+```bash
+python scripts/qwen4.py --install --serve
+```
+
+O comando verifica o acesso à GPU antes de chamar `sudo pacman -S --needed llama-cpp ggml-cuda curl`. Confira a transação antes de confirmar. O servidor precisa de uma versão com suporte a Qwen4. O script fixa a revisão do [Qwen4-35B-A3B UD-Q4_K_M](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-Q4_K_M), baixa dois arquivos de aproximadamente 35,2 GB no total em data/ e verifica SHA-256. Os pesos excedem a VRAM. O teste usa CPU para os especialistas e a tabela de embeddings por camada, com CUDA para as camadas restantes. Verifique no server.log a alocação efetiva.
+
+Após aquecer o servidor, a rotina envia seis solicitações em série e seis com concorrência dois. Grava benchmark.json, gpu.csv e server.log em runs/qwen4-*. O pico inclui a memória de outros aplicativos. O teste de geração curta mede o conjunto CPU/GPU e não estima sozinho o prazo de debates. Com `--serve`, o processo continua em `http://127.0.0.1:18084/v1/chat/completions`, modelo `qwen4`, até Ctrl+C. Omita essa opção para encerrar automaticamente. Após instalar, omita `--install` nas repetições.
+
+## Execução futura com três modelos
+
+1. Usar uma versão do [llama.cpp com CUDA](https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md) que suporte os três modelos. Começar com Llama-3.1-8B-Instruct, Qwen4-35B-A3B e Gemma-4-E4B-it em GGUF Q4_K_M, em modo texto. Verificar a disponibilidade e a licença de cada conversão. Registrar a versão do servidor, template, hash dos pesos e configuração de raciocínio por modelo. A comparação vale para essas versões quantizadas.
+2. Manter os pesos no NVMe, em uma pasta exclusiva, e deixar apenas um modelo carregado por vez. Para o Qwen4, manter a configuração híbrida acima e um preset próprio. Para os modelos menores, usar o [roteador do llama-server](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md) no próprio computador. Começar com dois slots e 16.384 tokens de contexto total. Conferir no log a capacidade efetiva por slot e o descarregamento de camadas na GPU.
 3. Medir uma e duas requisições concorrentes antes de testar quatro. Registrar tokens por segundo agregados, tempo de troca, pico de VRAM, chamadas concluídas por minuto e fração de respostas truncadas por modelo. Se faltar memória, reduzir para um slot e 8.192 tokens totais. Se houver truncamento, revisar os limites antes da coleta principal.
 
 Com o servidor instalado e os arquivos GGUF disponíveis, a sequência sugerida no host é
