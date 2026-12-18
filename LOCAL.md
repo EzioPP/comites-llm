@@ -44,3 +44,11 @@ O modo agrupado reúne as tarefas prontas de um mesmo modelo em várias questõe
 Para oito dias corridos de coleta, admitindo 80% de disponibilidade, restam 552.960 segundos. Pelas [contagens do cronograma](TIMELINE.md), seis famílias exigem 0,319 chamada/s e oito exigem 0,706 chamada/s em média durante o funcionamento. Com 200 tokens de saída por chamada, seriam cerca de 64 ou 141 tokens de saída/s agregados, respectivamente, já incluindo no tempo a leitura dos prompts e a troca de modelos. São metas calculadas, não medições da placa.
 
 Usar o tempo de parede de uma execução sem cache para projetar o prazo. A soma dos tempos individuais no relatório superestima a duração quando há concorrência. Medir também com seis famílias em uma pequena amostra antes de fixar o desenho. Se o ritmo ficar abaixo da meta, reduzir o volume conforme o cronograma ou avaliar outra GPU. Não extrapolar resultados de velocidade de uma única pergunta para toda a coleta.
+
+## Retomar após desligamento
+
+Com os dois arquivos GGUF já instalados, rode `python scripts/qwen4.py --serve-only` na raiz. O script confere os hashes, inicia o servidor local e mantém o processo ativo sem repetir a medição. O endpoint é `http://127.0.0.1:18084/v1/chat/completions`. O modelo é `qwen4`. Encerre com Ctrl+C.
+
+### Medição de 17/12/2026
+
+O relatório local `runs/qwen4-20261217-211701/benchmark.json` registrou seis requisições por condição com 47 tokens de entrada e 256 de saída cada. A vazão agregada foi 18,24 tokens/s em série e 21,88 tokens/s com duas requisições simultâneas. O pico total de VRAM foi 4.913 MiB. O teste usou especialistas na CPU, llama.cpp build 12977 e Qwen4 na revisão `3260a77d6f04ad2a5b227b1915b6a1d148140fad`. Todas as respostas atingiram o limite de geração. Ainda precisamos medir latência e qualidade com questões e históricos de debate reais.

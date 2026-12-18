@@ -164,6 +164,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--install", action="store_true",help="Instalar pacotes do CachyOS via pacman")
     p.add_argument("--serve", action="store_true",help="Manter servidor ativo após medir")
+    p.add_argument("--serve-only", action="store_true",help="Iniciar servidor sem executar o benchmark")
     args = p.parse_args()
     if os.geteuid() == 0:
         p.error("Execute como usuário comum")
@@ -204,6 +205,10 @@ def main():
             time.sleep(1)
             if server.poll() is not None:
                 raise SystemExit("Servidor encerrou durante a inicialização")
+            if args.serve_only:
+                print(URL+"/v1/chat/completions",flush=True)
+                server.wait()
+                return
             ask(0)
             with (folder/"gpu.csv").open("w") as trace:
                 monitor = sp.Popen(["nvidia-smi","--query-gpu=memory.used,utilization.gpu",
