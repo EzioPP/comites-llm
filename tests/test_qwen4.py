@@ -1,4 +1,7 @@
 import hashlib
+import json
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -55,6 +58,25 @@ class QwenTests(unittest.TestCase):
         with patch.object(qwen4,"output",return_value="200"):
             with self.assertRaisesRegex(SystemExit,"preservado"):
                 qwen4.fetch_range("url",2,5,10)
+
+    def test_compare(self):
+        def fake_run(folder, name):
+            rate = {"baseline":10, "fixed":12, "cache":8}[name]
+            return dict(peak_total_vram_mib=5000,results=[
+                dict(concurrency=n,output_tokens_per_second=rate*n) for n in (1,2)])
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), \
+                patch.object(qwen4,"run_profile",side_effect=fake_run), \
+                patch.object(qwen4,"output",return_value="14500"):
+            qwen4.compare(Path(tmp),())
+            data = json.loads((Path(tmp)/"comparison.json").read_text())
+            self.assertEqual(len(data["rows"]),6)
+            self.assertAlmostEqual(data["rows"][3]["gain_pct"],20)
+            self.assertAlmostEqual(data["rows"][5]["gain_pct"],-20)
+            with patch.object(qwen4,"output",return_value="9000"), self.assertRaises(SystemExit):
+                qwen4.compare(Path(tmp),())
+            data = json.loads((Path(tmp)/"comparison.json").read_text())
+            self.assertEqual(set(data["errors"]), {"fixed","cache"})
+            self.assertEqual(len(data["rows"]),2)
 
     def test_throughput(self):
         with patch.object(qwen4,"ask",return_value=dict(generated=100)), patch.object(

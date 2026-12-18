@@ -52,3 +52,21 @@ Com os dois arquivos GGUF já instalados, rode `python scripts/qwen4.py --serve-
 ### Medição de 17/12/2026
 
 O relatório local `runs/qwen4-20261217-211701/benchmark.json` registrou seis requisições por condição com 47 tokens de entrada e 256 de saída cada. A vazão agregada foi 18,24 tokens/s em série e 21,88 tokens/s com duas requisições simultâneas. O pico total de VRAM foi 4.913 MiB. O teste usou especialistas na CPU, llama.cpp build 12977 e Qwen4 na revisão `3260a77d6f04ad2a5b227b1915b6a1d148140fad`. Todas as respostas atingiram o limite de geração. Ainda precisamos medir latência e qualidade com questões e históricos de debate reais.
+
+## Comparação de uso da GPU no Qwen4
+
+Feche o servidor anterior com Ctrl+C se a porta 18084 estiver em uso. Deixe pelo menos 13 GiB de VRAM livres para as alternativas. Execute na raiz do projeto.
+
+```bash
+python scripts/qwen4.py --compare
+```
+
+O script verifica os pesos uma vez e reinicia o servidor entre perfis. Cada perfil recebe um aquecimento, seis chamadas em série e seis com concorrência dois. Mantém os prompts, sementes, limite de 256 tokens, contexto total de 8.192 tokens e tabela de embeddings por camada na CPU.
+
+| Perfil | Alocação dos especialistas |
+| --- | --- |
+| baseline | Todos na CPU, como no primeiro teste |
+| fixed | Primeiras 25 camadas na CPU, restantes na GPU |
+| cache | Especialistas na CPU com cache de 8.192 MiB na GPU |
+
+O script salva uma comparação parcial a cada perfil concluído em `runs/qwen4-<data>-<hora>/comparison.json`. As subpastas contêm os dados brutos de cada teste. O ganho compara tokens/s agregados contra baseline com a mesma concorrência. Verifique o pico total de VRAM e o log de cada servidor. O pico inclui outros programas. Em caso de ganho pequeno, repita a comparação antes de decidir. Valide o perfil escolhido em perguntas reais antes da coleta. Para servir uma configuração específica, use por exemplo `python scripts/qwen4.py --serve-only --profile fixed`. O perfil padrão permanece baseline.

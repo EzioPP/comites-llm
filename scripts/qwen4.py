@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import socket
 import subprocess as sp
 import time
 import urllib.request
@@ -160,33 +161,18 @@ def bench(n):
                 output_tokens_per_second=sum(c["generated"] for c in calls)/elapsed, calls=calls)
 
 
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--install", action="store_true",help="Instalar pacotes do CachyOS via pacman")
-    p.add_argument("--serve", action="store_true",help="Manter servidor ativo após medir")
-    p.add_argument("--serve-only", action="store_true",help="Iniciar servidor sem executar o benchmark")
-    args = p.parse_args()
-    if os.geteuid() == 0:
-        p.error("Execute como usuário comum")
-    try:
-        gpu = output("nvidia-smi","--query-gpu=name,memory.total,memory.free","--format=csv")
-    except (OSError, sp.CalledProcessError):
-        raise SystemExit("GPU indisponível. Execute no terminal do CachyOS com nvidia-smi funcional.")
-    print(gpu,flush=True)
-    if args.install:
-        sp.run(["sudo","pacman","-S","--needed","llama-cpp","ggml-cuda","curl"],check=True)
-    if not shutil.which("llama-server"):
-        p.error("llama-server ausente. Use --install")
-    devices = output("llama-server","--list-devices")
-    if not re.search(r"CUDA\d+:",devices):
-        raise SystemExit("Backend CUDA indisponível\n"+devices)
-    version = output("llama-server","--version")
-    model, revision = weights()
-    folder = ROOT/"runs"/time.strftime("qwen4-%Y%m%d-%H%M%S")
-    folder.mkdir(parents=True)
-    print("Logs e resultados em",folder,flush=True)
+PROFILES = {
+    "baseline": ["--cpu-moe"],
+    "fixed": ["--n-cpu-moe", "25"],
+    "cache": ["--cpu-moe", "--moe-cache-mib", "8192"],
+}
+
+
+def run_profile(folder, profile, model, revision, gpu, devices, version, serve=False, serve_only=False):
+    folder.mkdir(parents=True, exist_ok=True)
+    print("Perfil", profile, "em", folder, flush=True)
     cmd = ["llama-server","-m",str(model),"--alias","qwen4","--host","127.0.0.1",
-           "--port","18084","-c","8192","-np","2","-ngl","99","--cpu-moe",
+           "--port","18084","-c","8192","-np","2","-ngl","99",*PROFILES[profile],
            "-ot","per_layer_token_embd=CPU"]
     with (folder/"server.log").open("w") as log:
         server = sp.Popen(cmd,stdout=log,stderr=sp.STDOUT)
@@ -205,7 +191,7 @@ def main():
             time.sleep(1)
             if server.poll() is not None:
                 raise SystemExit("Servidor encerrou durante a inicialização")
-            if args.serve_only:
+            if serve_only:
                 print(URL+"/v1/chat/completions",flush=True)
                 server.wait()
                 return
@@ -220,19 +206,97 @@ def main():
                     monitor.wait()
             samples = (folder/"gpu.csv").read_text().splitlines()
             peak = max(int(row.split(",")[0]) for row in samples if row.split(",")[0].strip().isdigit())
-            report = dict(gpu=gpu,devices=devices,version=version,revision=revision,command=cmd,
+            report = dict(profile=profile,gpu=gpu,devices=devices,version=version,revision=revision,command=cmd,
                           startup_seconds=startup,peak_total_vram_mib=peak,results=results)
             (folder/"benchmark.json").write_text(json.dumps(report,indent=2))
             for r in results:
                 print(r["concurrency"], "requisições concorrentes,",round(r["output_tokens_per_second"],2),"tokens/s")
             print("Pico total de VRAM em MiB",peak)
-            if args.serve:
+            if serve:
                 print(URL+"/v1/chat/completions",flush=True)
                 server.wait()
+            return report
         finally:
             if server.poll() is None:
                 server.terminate()
                 server.wait()
+
+
+def comparison(reports):
+    base = {r["concurrency"]: r["output_tokens_per_second"]
+            for r in reports["baseline"]["results"]}
+    rows = []
+    for name, report in reports.items():
+        for r in report["results"]:
+            n = r["concurrency"]
+            rate = r["output_tokens_per_second"]
+            rows.append(dict(profile=name, concurrency=n, tokens_s=rate,
+                             gain_pct=100*(rate/base[n]-1),
+                             peak_mib=report["peak_total_vram_mib"]))
+    return rows
+
+
+def compare(folder, params):
+    reports, errors = {}, {}
+    for name in PROFILES:
+        try:
+            if name != "baseline":
+                free = int(output("nvidia-smi", "--id=0", "--query-gpu=memory.free",
+                                  "--format=csv,noheader,nounits"))
+                # Account for base resident weights, additional experts and headroom.
+                if free < 13312:
+                    raise RuntimeError(f"Disponíveis {free} MiB. Reserve 13 GiB livres para este teste.")
+            reports[name] = run_profile(folder/name, name, *params)
+        except (SystemExit, OSError, ValueError, RuntimeError, sp.SubprocessError) as exc:
+            if name == "baseline":
+                raise
+            errors[name] = str(exc)
+            print(name, exc, flush=True)
+        rows = comparison(reports)
+        (folder/"comparison.json").write_text(json.dumps(dict(rows=rows, errors=errors),indent=2))
+    print("Perfil | concorrência | tokens/s | ganho | pico total MiB")
+    for row in rows:
+        print("{profile} | {concurrency} | {tokens_s:.2f} | {gain_pct:+.1f}% | {peak_mib}".format(**row))
+    if errors:
+        raise SystemExit("Comparação incompleta. Consulte comparison.json e os logs por perfil.")
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--install", action="store_true",help="Instalar pacotes do CachyOS via pacman")
+    p.add_argument("--serve", action="store_true",help="Manter servidor ativo após medir")
+    p.add_argument("--serve-only", action="store_true",help="Iniciar servidor sem executar o benchmark")
+    p.add_argument("--profile", choices=PROFILES, help="Perfil de memória da GPU")
+    p.add_argument("--compare", action="store_true", help="Comparar os três perfis e encerrar")
+    args = p.parse_args()
+    if args.compare and (args.serve or args.serve_only or args.profile):
+        p.error("--compare roda sozinho, sem --serve, --serve-only ou --profile")
+    if os.geteuid() == 0:
+        p.error("Execute como usuário comum")
+    try:
+        gpu = output("nvidia-smi","--query-gpu=name,memory.total,memory.free","--format=csv")
+    except (OSError, sp.CalledProcessError):
+        raise SystemExit("GPU indisponível. Execute no terminal do CachyOS com nvidia-smi funcional.")
+    print(gpu,flush=True)
+    if args.install:
+        sp.run(["sudo","pacman","-S","--needed","llama-cpp","ggml-cuda","curl"],check=True)
+    if not shutil.which("llama-server"):
+        p.error("llama-server ausente. Use --install")
+    devices = output("llama-server","--list-devices")
+    if not re.search(r"CUDA\d+:",devices):
+        raise SystemExit("Backend CUDA indisponível\n"+devices)
+    version = output("llama-server","--version")
+    model, revision = weights()
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1",18084)) == 0:
+            p.error("Porta 18084 em uso. Encerre o servidor anterior com Ctrl+C antes de iniciar.")
+    folder = ROOT/"runs"/time.strftime("qwen4-%Y%m%d-%H%M%S")
+    folder.mkdir(parents=True)
+    params = (model,revision,gpu,devices,version)
+    if args.compare:
+        compare(folder, params)
+    else:
+        run_profile(folder, args.profile or "baseline", *params, args.serve, args.serve_only)
 
 
 if __name__ == "__main__":
