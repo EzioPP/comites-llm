@@ -2,6 +2,7 @@
 import argparse
 import concurrent.futures
 import hashlib
+import errno
 import json
 import os
 from pathlib import Path
@@ -29,6 +30,80 @@ def api(url, payload=None):
         return json.load(response)
 
 
+def holes(path):
+    """Return sparse byte ranges, with exclusive ends, on supporting filesystems."""
+    size = path.stat().st_size
+    result = []
+    with path.open("rb") as stream:
+        pos = 0
+        while pos < size:
+            try:
+                start = stream.seek(pos, os.SEEK_HOLE)
+                if start >= size:
+                    break
+                pos = stream.seek(start, os.SEEK_DATA)
+            except OSError as exc:
+                if exc.errno == errno.ENXIO:
+                    pos = size
+                elif exc.errno in (errno.EINVAL, errno.ENOTSUP):
+                    return []
+                else:
+                    raise
+            result.append((start, pos))
+    return result
+
+
+def fetch_range(url, start, end, size):
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        chunk = Path(tmp)/"range"
+        span = f"{start}-{end-1}"
+        header = output("curl", "-fsSL", "--retry", "3", "--max-filesize",
+                        str(end-start), "--range", span, "-o", str(chunk),
+                        "-w", "%{http_code} %header{content-range}", url)
+        if header != f"206 bytes {span}/{size}" or chunk.stat().st_size != end-start:
+            raise SystemExit("Intervalo HTTP inválido. Arquivo original preservado.")
+        return chunk.read_bytes()
+
+
+def verify_shard(path, info, url):
+    size = info["size"]
+    if path.stat().st_size != size:
+        raise SystemExit(f"Tamanho incorreto para SHA-256 em {path}")
+    with path.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() == info["sha256"]:
+            return
+    gaps = holes(path) if path.suffix == ".partial" else []
+    missing = sum(end-start for start,end in gaps)
+    if not 0 < missing <= 64*1024**2 or len(gaps) > 32:
+        raise SystemExit(f"SHA-256 incorreto, sem lacuna pequena recuperável em {path}")
+    print(f"Recuperando {missing} bytes de {path.name}", flush=True)
+    chunks = [(a, fetch_range(url, a, b, size)) for a,b in gaps]
+    # Check a virtual reconstruction before modifying any downloaded bytes.
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for start, data in chunks + [(size, b"")]:
+            while stream.tell() < start:
+                block = stream.read(min(4*1024**2, start-stream.tell()))
+                if not block:
+                    raise SystemExit("Arquivo alterado durante verificação")
+                digest.update(block)
+            digest.update(data)
+            stream.seek(len(data), os.SEEK_CUR)
+    if digest.hexdigest() != info["sha256"]:
+        raise SystemExit("A reconstrução falhou no SHA-256. Arquivo original preservado.")
+    with path.open("r+b") as stream:
+        for start, data in chunks:
+            stream.seek(start)
+            stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
+        stream.seek(0)
+        if hashlib.file_digest(stream, "sha256").hexdigest() != info["sha256"]:
+            raise SystemExit("Falha de integridade após gravação")
+    print("Arquivo recuperado e SHA-256 confirmado.", flush=True)
+
+
 def weights():
     MODELS.mkdir(parents=True, exist_ok=True)
     meta = MODELS / "revision.json"
@@ -46,6 +121,7 @@ def weights():
         name = f"{BASE}-{i:05d}-of-00002.gguf"
         remote = "UD-Q4_K_M/" + name
         info = manifest["files"][remote]
+        url = f"https://huggingface.co/{REPO}/resolve/{sha}/{remote}"
         dest = MODELS / name
         part = dest.with_suffix(".partial")
         if not dest.exists():
@@ -54,11 +130,9 @@ def weights():
                 raise SystemExit("Espaço insuficiente no disco")
             if done < info["size"]:
                 sp.run(["curl","-fL","--retry","3","-C","-","-o",str(part),
-                        f"https://huggingface.co/{REPO}/resolve/{sha}/{remote}"],check=True)
+                        url],check=True)
         src = dest if dest.exists() else part
-        with src.open("rb") as stream:
-            if hashlib.file_digest(stream,"sha256").hexdigest() != info["sha256"]:
-                raise SystemExit(f"SHA-256 incorreto. Verifique {src}")
+        verify_shard(src, info, url)
         if src == part:
             part.rename(dest)
         paths.append(dest)
