@@ -19,9 +19,9 @@ def fixture(url):
 class TuningTests(unittest.TestCase):
     def test_answer_formats(self):
         q = tuning.Item(id="1", question="?", options=["x","2.00 mole"],answer="A")
-        for text in ("FINAL: B", "FINAL: **B**", "**FINAL: B**", "**FINAL: B. 2.00 mole**"):
+        for text in ("FINAL: B", "FINAL: \nB", "FINAL:\nB.", "FINAL: **B**", "**FINAL: B**", "**FINAL: B. 2.00 mole**"):
             self.assertEqual(tuning.extract(text,q),"B")
-        for text in ("FINAL: B. x", "FINAL: B or A", "FINAL: C", "FINAL: B\nMaybe A"):
+        for text in ("FINAL: B. x", "FINAL:\nA or B", "FINAL: None", "FINAL: B or A", "FINAL: C", "FINAL: B\nMaybe A"):
             self.assertIsNone(tuning.extract(text,q))
 
     def test_rescore(self):

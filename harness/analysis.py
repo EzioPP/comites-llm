@@ -27,10 +27,13 @@ def normalize(s, q):
 
 def extract(text, q):
     if q.options:
-        # Only accept the final line. If it repeats the option, verify its text.
+        # Accept the final field only, including a letter on its own line.
         def unbold(s):
             return s[2:-2].strip() if s.startswith("**") and s.endswith("**") else s
-        line = unbold(text.rstrip().split("\n")[-1].strip())
+        lines = text.rstrip().rsplit("\n", 2)
+        line = unbold(lines[-1].strip())
+        if len(lines) >= 2 and lines[-2].strip() == "FINAL:" and not line.startswith("FINAL:"):
+            line = "FINAL: " + line
         if not line.startswith("FINAL:"):
             return None
         value = unbold(line[6:].strip())
@@ -60,8 +63,10 @@ def vote(values):
         x == best for x in counts.values()) > 1
 
 
-def report(directory):
+def report(directory, output_dir=None):
     directory = Path(directory)
+    output = Path(output_dir) if output_dir else directory
+    output.mkdir(parents=True,exist_ok=True)
     manifest = json.loads((directory / "manifest.json").read_text())
     cfg = Config.model_validate(manifest["config"])
     split = manifest["split"]
@@ -107,7 +112,7 @@ def report(directory):
     missing = sum(t not in answers for t, _ in plan(cfg, split))
     if missing:
         raise ValueError(f"Execução incompleta, faltam {missing} respostas. Retome com run.")
-    with (directory / "results.jsonl").open("w") as out:
+    with (output / "results.jsonl").open("w") as out:
         for i, char in split.items():
             subset = "characterization" if char else "evaluation"
             def initial(m):
@@ -161,9 +166,15 @@ def report(directory):
                            reference=rank[0], final=final, tie=tie, correct=final == gold[i],
                            initial_correct=baseline == gold[i], best_correct=initial(rank[0]) == gold[i],
                            consistency_correct=consistency(rank[0]) == gold[i])
+                row["rounds"] = [{m: initial(m) for m in rank}] + [
+                    {m: answers[t._replace(actor=m, step=r)] for m in rank}
+                    for r in range(1, last+1)]
                 out.write(encode(row)+"\n")
                 s = committees[t.phase,t.members]
                 s["n"] += 1
+                counts = s.setdefault("correct_majority_by_round", [0]*(last+1))
+                for r, ballots in enumerate(row["rounds"]):
+                    counts[r] += int(sum(v == gold[i] for v in ballots.values()) > len(rank)/2)
                 for key in ("correct","tie","initial_correct","best_correct","consistency_correct"):
                     s[key] += int(row[key])
     for d in diversity.values():
@@ -184,11 +195,11 @@ def report(directory):
         s["accuracy"] = s["correct"]/s["n"]
         s["gain_pp"] = 100*(s["correct"]-s["best_correct"])/s["n"]
         s["debate_pp"] = 100*(s["correct"]-s["initial_correct"])/s["n"]
-    result = dict(live=manifest["live"], attempts=attempts, quality=quality,
+    result = dict(extractor="choice-v3", live=manifest["live"], attempts=attempts, quality=quality,
                   individual=[dict(split=k,model=m,accuracy=s["correct"]/s["n"],**s)
                               for (k,m),s in scores.items()],
                   diversity=[dict(members=ms,**s) for ms,s in diversity.items()],
                   influence=[dict(sender=a,receiver=b,**s) for (a,b),s in influence.items()],
                   committees=[dict(protocol=p,members=ms,**s) for (p,ms),s in committees.items()])
-    (directory / "report.json").write_text(encode(result)+"\n")
+    (output / "report.json").write_text(encode(result)+"\n")
     return result

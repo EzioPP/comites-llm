@@ -146,7 +146,7 @@ def rescore(folder, sample_file):
         report["results"] = [metrics(result["concurrency"],calls,result["seconds"])]
         reports[name] = report
     rows, best = summary(reports)
-    updated = dict(prior,rows=rows,candidate=best,changes=changes,extractor="choice-v2")
+    updated = dict(prior,rows=rows,candidate=best,changes=changes,extractor="choice-v3")
     save(folder/"tuning-rescored.json",updated)
     return updated
 
