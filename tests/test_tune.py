@@ -17,6 +17,30 @@ def fixture(url):
 
 
 class TuningTests(unittest.TestCase):
+    def test_answer_formats(self):
+        q = tuning.Item(id="1", question="?", options=["x","2.00 mole"],answer="A")
+        for text in ("FINAL: B", "FINAL: **B**", "**FINAL: B**", "**FINAL: B. 2.00 mole**"):
+            self.assertEqual(tuning.extract(text,q),"B")
+        for text in ("FINAL: B. x", "FINAL: B or A", "FINAL: C", "FINAL: B\nMaybe A"):
+            self.assertIsNone(tuning.extract(text,q))
+
+    def test_rescore(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            folder = Path(tmp)
+            items, sha = tuning.questions(folder,fixture)
+            calls = [dict(item=q.id,answer=None,content="FINAL: **B**",finish="stop",
+                          generated=10,seconds=2) for q in items]
+            tuning.save(folder/"tuning.json",dict(sample_sha256=sha,rows=[dict(profile="base")]))
+            (folder/"base").mkdir()
+            path = folder/"base"/"benchmark.json"
+            tuning.save(path,dict(peak_total_vram_mib=5000,results=[
+                dict(concurrency=2,seconds=60,calls=calls)]))
+            original = path.read_bytes()
+            result = tuning.rescore(folder,folder/"data"/"mmlu-tune-validation.json")
+            self.assertEqual(result["rows"][0]["correct"],28)
+            self.assertEqual(result["rows"][0]["valid_per_minute"],28)
+            self.assertEqual(original,path.read_bytes())
+
     def test_schedule(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
             root = Path(tmp)

@@ -100,3 +100,17 @@ Os perfis são `8g-2`, `8g-4`, `9g-2`, `9g-4` e `10g-2`. O número antes de g in
 O resumo em `runs/qwen4-<data>-<hora>/tuning.json` é atualizado após cada perfil. Cada subpasta inclui benchmark.json com respostas locais, server.log e gpu.csv. A referência é 8g-2 na mesma execução. Um perfil com memória insuficiente pode ser pulado e a comparação fica identificada como parcial. O comando não muda a configuração padrão.
 
 A seleção exploratória prioriza respostas válidas por minuto entre perfis com 28 respostas válidas e pelo menos tantos acertos quanto a referência. Uma resposta válida termina normalmente e contém uma alternativa extraível. Verifique também os truncamentos, tempo médio, pico de memória e tokens/s. Repita o teste antes de fixar uma diferença pequena. Para servir o perfil escolhido, use por exemplo `python scripts/qwen4.py --serve-only --profile 8g-4` e defina a mesma concorrência no YAML.
+
+### Resultado do MMLU-Pro em 17/12/2026
+
+Para o piloto, usar `python scripts/qwen4.py --serve-only --profile 9g-2` com `concurrency: 2`. O perfil usa 9 GiB de cache de especialistas e raciocínio estendido desativado. Na validação, gerou os mesmos 28 textos da referência 8g-2 com 20,6% mais respostas válidas por minuto. O pico de VRAM total foi de 13.842 MiB.
+
+| Perfil | Válidas de 28 | Acertos de 28 | Válidas/min |
+| --- | ---: | ---: | ---: |
+| 8g-2 | 28 | 25 | 15,75 |
+| 8g-4 | 27 | 25 | 17,49 |
+| 9g-2 | 28 | 25 | 18,99 |
+| 9g-4 | 27 | 24 | 17,33 |
+| 10g-2 | 28 | 24 | 20,11 |
+
+O extrator inicial rejeitou 27 alternativas explícitas em negrito ou acompanhadas pelo texto da opção. A versão choice-v2 aceita esses formatos na linha final e confere se o texto informado corresponde à alternativa. As duas gerações interrompidas no limite de tokens permanecem inválidas. Reproduza a correção com `python -m scripts.tune_mmlu runs/qwen4-20261217-220800`. O arquivo tuning-rescored.json preserva o histórico de alterações sem sobrescrever os resultados originais. A escolha é exploratória e precisa de confirmação com históricos de debate.

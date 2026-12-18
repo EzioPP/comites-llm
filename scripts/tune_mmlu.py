@@ -64,6 +64,10 @@ def measure(n, items, api, url):
     with concurrent.futures.ThreadPoolExecutor(n) as pool:
         calls = list(pool.map(one,enumerate(items)))
     elapsed = time.monotonic()-start
+    return metrics(n,calls,elapsed)
+
+
+def metrics(n,calls,elapsed):
     valid = sum(c["answer"] is not None and c["finish"]=="stop" for c in calls)
     return dict(concurrency=n,seconds=elapsed,calls=calls,valid=valid,
                 truncated=sum(c["finish"]=="length" for c in calls),
@@ -118,3 +122,43 @@ def tune(folder, params, profiles, run_profile, output, api, root):
     print(folder/"tuning.json")
     if errors:
         raise SystemExit("Comparação parcial. Consulte tuning.json.")
+
+
+def rescore(folder, sample_file):
+    raw = sample_file.read_bytes()
+    prior = json.loads((folder/"tuning.json").read_text())
+    if hashlib.sha256(raw).hexdigest() != prior["sample_sha256"]:
+        raise ValueError("A amostra não corresponde à execução")
+    items = [Item.model_validate(d) for d in json.loads(raw)["items"]]
+    reports, changes = {}, []
+    for row in prior["rows"]:
+        name = row["profile"]
+        report = json.loads((folder/name/"benchmark.json").read_text())
+        result, = report["results"]
+        calls = result["calls"]
+        if [c["item"] for c in calls] != [q.id for q in items]:
+            raise ValueError("Ordem de itens incompatível")
+        for call, q in zip(calls,items):
+            answer = extract(call["content"],q)
+            if answer != call["answer"]:
+                changes.append(dict(profile=name,item=q.id,old=call["answer"],new=answer))
+            call.update(answer=answer,correct=answer==q.answer and call["finish"]=="stop")
+        report["results"] = [metrics(result["concurrency"],calls,result["seconds"])]
+        reports[name] = report
+    rows, best = summary(reports)
+    updated = dict(prior,rows=rows,candidate=best,changes=changes,extractor="choice-v2")
+    save(folder/"tuning-rescored.json",updated)
+    return updated
+
+
+if __name__ == "__main__":
+    import argparse
+    from pathlib import Path
+    parser = argparse.ArgumentParser(description="Reavaliar o benchmark local sem inferência")
+    parser.add_argument("folder", type=Path)
+    args = parser.parse_args()
+    result = rescore(args.folder,Path("data/mmlu-tune-validation.json"))
+    for row in result["rows"]:
+        print("{profile}: {valid} válidas, {correct} acertos, {valid_per_minute:.2f}/min, "
+              "{gain_pct:+.1f}%".format(**dict(row,gain_pct=row["gain_pct"] or 0)))
+    print("Candidato:",result["candidate"])

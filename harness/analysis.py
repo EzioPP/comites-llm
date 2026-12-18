@@ -26,6 +26,21 @@ def normalize(s, q):
 
 
 def extract(text, q):
+    if q.options:
+        # Only accept the final line. If it repeats the option, verify its text.
+        def unbold(s):
+            return s[2:-2].strip() if s.startswith("**") and s.endswith("**") else s
+        line = unbold(text.rstrip().split("\n")[-1].strip())
+        if not line.startswith("FINAL:"):
+            return None
+        value = unbold(line[6:].strip())
+        letter, dot, label = value.partition(".")
+        answer = normalize(letter, q)
+        if answer and dot and label.strip():
+            option = q.options[ord(answer)-65]
+            if label.strip() != option.strip():
+                return None
+        return answer
     match = re.search(r"(?:^|\n)FINAL:\s*([^\n]+)\s*\Z", text)
     if match:
         return normalize(match[1], q)
