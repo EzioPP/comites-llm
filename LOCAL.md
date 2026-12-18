@@ -114,3 +114,9 @@ Para o piloto, usar `python scripts/qwen4.py --serve-only --profile 9g-2` com `c
 | 10g-2 | 28 | 24 | 20,11 |
 
 O extrator inicial rejeitou 27 alternativas explícitas em negrito ou acompanhadas pelo texto da opção. A versão choice-v2 aceita esses formatos na linha final e confere se o texto informado corresponde à alternativa. As duas gerações interrompidas no limite de tokens permanecem inválidas. Reproduza a correção com `python -m scripts.tune_mmlu runs/qwen4-20261217-220800`. O arquivo tuning-rescored.json preserva o histórico de alterações sem sobrescrever os resultados originais. A escolha é exploratória e precisa de confirmação com históricos de debate.
+
+## Llama e Gemma na mesma validação
+
+Encerre o servidor da porta 18084 e rode `python -m scripts.pilot_models` na raiz. O comando baixa em sequência os pesos GGUF Q4_K_M de [Llama 3.1 8B Instruct](https://huggingface.co/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF) e [Gemma 4 E4B IT](https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF), fixa a revisão e confere SHA-256. Para executar um só, acrescente `--model llama` ou `--model gemma`.
+
+Cada servidor usa duas requisições concorrentes e solicita todas as camadas na GPU. O teste aplica a mesma amostra de 28 questões da validação do Qwen4. O resumo em `runs/pilot-models-*/summary.json` é atualizado após cada modelo. Confira o hash da amostra antes de comparar execuções. Esta etapa mede respostas individuais e ainda não executa o debate.

@@ -106,6 +106,21 @@ def verify_shard(path, info, url):
     print("Arquivo recuperado e SHA-256 confirmado.", flush=True)
 
 
+def download_file(dest, info, url):
+    part = dest.with_suffix(".partial")
+    if not dest.exists():
+        done = part.stat().st_size if part.exists() else 0
+        if shutil.disk_usage(dest.parent).free < info["size"]-done+2**30:
+            raise SystemExit("Espaço insuficiente no disco")
+        if done < info["size"]:
+            sp.run(["curl","-fL","--retry","3","-C","-","-o",str(part),
+                    url],check=True)
+    src = dest if dest.exists() else part
+    verify_shard(src, info, url)
+    if src == part:
+        part.rename(dest)
+
+
 def weights():
     MODELS.mkdir(parents=True, exist_ok=True)
     meta = MODELS / "revision.json"
@@ -125,24 +140,13 @@ def weights():
         info = manifest["files"][remote]
         url = f"https://huggingface.co/{REPO}/resolve/{sha}/{remote}"
         dest = MODELS / name
-        part = dest.with_suffix(".partial")
-        if not dest.exists():
-            done = part.stat().st_size if part.exists() else 0
-            if shutil.disk_usage(MODELS).free < info["size"]-done+2**30:
-                raise SystemExit("Espaço insuficiente no disco")
-            if done < info["size"]:
-                sp.run(["curl","-fL","--retry","3","-C","-","-o",str(part),
-                        url],check=True)
-        src = dest if dest.exists() else part
-        verify_shard(src, info, url)
-        if src == part:
-            part.rename(dest)
+        download_file(dest, info, url)
         paths.append(dest)
     return paths[0], sha
 
 
-def ask(i):
-    payload = dict(model="qwen4", temperature=0, max_tokens=256, seed=42+i,
+def ask(i, alias="qwen4"):
+    payload = dict(model=alias, temperature=0, max_tokens=256, seed=42+i,
                    messages=[dict(role="user",content=f"Starting at {100+i}, list the next 150 consecutive integers, separated by commas. Output only numbers.")])
     start = time.monotonic()
     data = api(URL+"/v1/chat/completions",payload)
@@ -182,12 +186,15 @@ def profile_flags(profile):
 
 
 def run_profile(folder, profile, model, revision, gpu, devices, version,
-                serve=False, serve_only=False, items=None):
+                serve=False, serve_only=False, items=None, alias="qwen4"):
     folder.mkdir(parents=True, exist_ok=True)
     print("Perfil", profile, "em", folder, flush=True)
-    cmd = ["llama-server","-m",str(model),"--alias","qwen4","--host","127.0.0.1",
-           "--port","18084",*profile_flags(profile),
-           "-ot","per_layer_token_embd=CPU"]
+    flags = profile_flags(profile) if alias=="qwen4" else [
+        "-c","8192","-np","2","-ngl","99","--reasoning","off"]
+    cmd = ["llama-server","-m",str(model),"--alias",alias,"--host","127.0.0.1",
+           "--port","18084",*flags]
+    if alias=="qwen4":
+        cmd.extend(["-ot","per_layer_token_embd=CPU"])
     with (folder/"server.log").open("w") as log:
         server = sp.Popen(cmd,stdout=log,stderr=sp.STDOUT)
         try:
@@ -209,7 +216,7 @@ def run_profile(folder, profile, model, revision, gpu, devices, version,
                 print(URL+"/v1/chat/completions",flush=True)
                 server.wait()
                 return
-            ask(0)
+            ask(0, alias)
             with (folder/"gpu.csv").open("w") as trace:
                 monitor = sp.Popen(["nvidia-smi","--query-gpu=memory.used,utilization.gpu",
                                     "--format=csv,noheader,nounits","-lms","500"],stdout=trace)
@@ -218,7 +225,8 @@ def run_profile(folder, profile, model, revision, gpu, devices, version,
                         results = [bench(n) for n in (1,2)]
                     else:
                         from scripts.tune_mmlu import measure
-                        results = [measure(TUNING[profile][1], items, api, URL)]
+                        n = TUNING[profile][1] if alias=="qwen4" else 2
+                        results = [measure(n, items, api, URL, alias)]
                 finally:
                     monitor.terminate()
                     monitor.wait()
