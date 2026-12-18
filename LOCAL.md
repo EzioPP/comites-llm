@@ -70,3 +70,17 @@ O script verifica os pesos uma vez e reinicia o servidor entre perfis. Cada perf
 | cache | Especialistas na CPU com cache de 8.192 MiB na GPU |
 
 O script salva uma comparação parcial a cada perfil concluído em `runs/qwen4-<data>-<hora>/comparison.json`. As subpastas contêm os dados brutos de cada teste. O ganho compara tokens/s agregados contra baseline com a mesma concorrência. Verifique o pico total de VRAM e o log de cada servidor. O pico inclui outros programas. Em caso de ganho pequeno, repita a comparação antes de decidir. Valide o perfil escolhido em perguntas reais antes da coleta. Para servir uma configuração específica, use por exemplo `python scripts/qwen4.py --serve-only --profile fixed`. O perfil padrão permanece baseline.
+
+### Resultado comparativo de 17/12/2026
+
+**Perfil recomendado para o piloto local do Qwen4** — iniciar com `python scripts/qwen4.py --serve-only --profile cache` e usar `concurrency: 2` na harness. A opção explícita seleciona o cache de especialistas de 8 GiB.
+
+| Perfil | Tokens/s com 1 chamada | Tokens/s agregados com 2 | Pico total de VRAM | Tempo para 6 chamadas com 2 simultâneas |
+| --- | ---: | ---: | ---: | ---: |
+| baseline | 24,75 | 31,22 | 4.466 MiB | 49,20 s |
+| fixed | 33,55 | 44,45 | 12.444 MiB | 34,55 s |
+| cache | 54,50 | 82,19 | 12.658 MiB | 18,69 s |
+
+Fonte local em `runs/qwen4-20261217-215727/`. A revisão dos pesos foi a mesma nos três perfis. O ganho de 163,3% usa a referência desta execução. O pico do perfil cache deixou 3.653 MiB livres. Para uso interativo, uma chamada por vez teve latência média de 4,70 s contra 6,23 s com duas simultâneas.
+
+As 36 chamadas medidas usaram prompts de contagem com 47 tokens e alcançaram o limite de 256 tokens. A repetição pode favorecer o cache de especialistas. Antes de estimar a duração da coleta, comparar os perfis em questões variadas e revisões com histórico, medindo tempo de parede, uso de VRAM, truncamento e extração da resposta final.
