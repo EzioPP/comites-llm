@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import shutil
 import socket
+import sys
 import subprocess as sp
 import time
 import urllib.request
@@ -168,11 +169,24 @@ PROFILES = {
 }
 
 
-def run_profile(folder, profile, model, revision, gpu, devices, version, serve=False, serve_only=False):
+TUNING = {"8g-2": (8192,2), "8g-4": (8192,4), "9g-2": (9216,2),
+          "9g-4": (9216,4), "10g-2": (10240,2)}
+
+
+def profile_flags(profile):
+    if profile in TUNING:
+        mib, slots = TUNING[profile]
+        return ["-c",str(4096*slots),"-np",str(slots),"-ngl","99",
+                "--cpu-moe","--moe-cache-mib",str(mib),"--reasoning","off"]
+    return ["-c","8192","-np","2","-ngl","99",*PROFILES[profile]]
+
+
+def run_profile(folder, profile, model, revision, gpu, devices, version,
+                serve=False, serve_only=False, items=None):
     folder.mkdir(parents=True, exist_ok=True)
     print("Perfil", profile, "em", folder, flush=True)
     cmd = ["llama-server","-m",str(model),"--alias","qwen4","--host","127.0.0.1",
-           "--port","18084","-c","8192","-np","2","-ngl","99",*PROFILES[profile],
+           "--port","18084",*profile_flags(profile),
            "-ot","per_layer_token_embd=CPU"]
     with (folder/"server.log").open("w") as log:
         server = sp.Popen(cmd,stdout=log,stderr=sp.STDOUT)
@@ -200,7 +214,11 @@ def run_profile(folder, profile, model, revision, gpu, devices, version, serve=F
                 monitor = sp.Popen(["nvidia-smi","--query-gpu=memory.used,utilization.gpu",
                                     "--format=csv,noheader,nounits","-lms","500"],stdout=trace)
                 try:
-                    results = [bench(n) for n in (1,2)]
+                    if items is None:
+                        results = [bench(n) for n in (1,2)]
+                    else:
+                        from scripts.tune_mmlu import measure
+                        results = [measure(TUNING[profile][1], items, api, URL)]
                 finally:
                     monitor.terminate()
                     monitor.wait()
@@ -266,9 +284,12 @@ def main():
     p.add_argument("--install", action="store_true",help="Instalar pacotes do CachyOS via pacman")
     p.add_argument("--serve", action="store_true",help="Manter servidor ativo após medir")
     p.add_argument("--serve-only", action="store_true",help="Iniciar servidor sem executar o benchmark")
-    p.add_argument("--profile", choices=PROFILES, help="Perfil de memória da GPU")
+    p.add_argument("--profile", choices=[*PROFILES,*TUNING], help="Perfil de memória da GPU")
     p.add_argument("--compare", action="store_true", help="Comparar os três perfis e encerrar")
+    p.add_argument("--tune",action="store_true",help="Comparar 5 perfis com MMLU-Pro de validação")
     args = p.parse_args()
+    if args.tune and (args.serve or args.serve_only or args.profile or args.compare):
+        p.error("--tune roda sozinho")
     if args.compare and (args.serve or args.serve_only or args.profile):
         p.error("--compare roda sozinho, sem --serve, --serve-only ou --profile")
     if os.geteuid() == 0:
@@ -293,7 +314,11 @@ def main():
     folder = ROOT/"runs"/time.strftime("qwen4-%Y%m%d-%H%M%S")
     folder.mkdir(parents=True)
     params = (model,revision,gpu,devices,version)
-    if args.compare:
+    if args.tune:
+        sys.path.insert(0,str(ROOT))
+        from scripts.tune_mmlu import tune
+        tune(folder,params,TUNING,run_profile,output,api,ROOT)
+    elif args.compare:
         compare(folder, params)
     else:
         run_profile(folder, args.profile or "baseline", *params, args.serve, args.serve_only)

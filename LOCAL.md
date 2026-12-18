@@ -84,3 +84,19 @@ O script salva uma comparação parcial a cada perfil concluído em `runs/qwen4-
 Fonte local em `runs/qwen4-20261217-215727/`. A revisão dos pesos foi a mesma nos três perfis. O ganho de 163,3% usa a referência desta execução. O pico do perfil cache deixou 3.653 MiB livres. Para uso interativo, uma chamada por vez teve latência média de 4,70 s contra 6,23 s com duas simultâneas.
 
 As 36 chamadas medidas usaram prompts de contagem com 47 tokens e alcançaram o limite de 256 tokens. A repetição pode favorecer o cache de especialistas. Antes de estimar a duração da coleta, comparar os perfis em questões variadas e revisões com histórico, medindo tempo de parede, uso de VRAM, truncamento e extração da resposta final.
+
+## Ajuste de cache e concorrência com MMLU-Pro
+
+Na raiz, com o servidor anterior encerrado e as dependências básicas de requirements.txt, rode
+
+```bash
+python scripts/qwen4.py --tune
+```
+
+A primeira execução busca a divisão validation do MMLU-Pro pelo visualizador de datasets do Hugging Face. O script seleciona 28 questões por rodízio de área com semente 42 e grava a amostra em `data/mmlu-tune-validation.json`. As execuções seguintes reutilizam os mesmos itens. As questões de test ficam reservadas. Nenhum prompt de inferência é enviado a um servidor externo.
+
+Os perfis são `8g-2`, `8g-4`, `9g-2`, `9g-4` e `10g-2`. O número antes de g indica GiB de cache e o último indica requisições simultâneas. Cada servidor começa com um aquecimento separado. Mantemos contexto nominal de 4.096 tokens por slot, temperatura zero, raciocínio estendido desativado, limite de 512 tokens de saída e a mesma ordem de questões. Este teste mede respostas individuais. O desempenho em debates com históricos maiores ainda precisa de validação.
+
+O resumo em `runs/qwen4-<data>-<hora>/tuning.json` é atualizado após cada perfil. Cada subpasta inclui benchmark.json com respostas locais, server.log e gpu.csv. A referência é 8g-2 na mesma execução. Um perfil com memória insuficiente pode ser pulado e a comparação fica identificada como parcial. O comando não muda a configuração padrão.
+
+A seleção exploratória prioriza respostas válidas por minuto entre perfis com 28 respostas válidas e pelo menos tantos acertos quanto a referência. Uma resposta válida termina normalmente e contém uma alternativa extraível. Verifique também os truncamentos, tempo médio, pico de memória e tokens/s. Repita o teste antes de fixar uma diferença pequena. Para servir o perfil escolhido, use por exemplo `python scripts/qwen4.py --serve-only --profile 8g-4` e defina a mesma concorrência no YAML.
