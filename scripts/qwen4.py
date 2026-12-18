@@ -1,5 +1,6 @@
 """CachyOS local Qwen4 server and HTTP benchmark. Python 3.11+."""
 import argparse
+from contextlib import contextmanager
 import concurrent.futures
 import hashlib
 import errno
@@ -185,8 +186,8 @@ def profile_flags(profile):
     return ["-c","8192","-np","2","-ngl","99",*PROFILES[profile]]
 
 
-def run_profile(folder, profile, model, revision, gpu, devices, version,
-                serve=False, serve_only=False, items=None, alias="qwen4"):
+@contextmanager
+def serving(folder, profile, model, alias):
     folder.mkdir(parents=True, exist_ok=True)
     print("Perfil", profile, "em", folder, flush=True)
     flags = profile_flags(profile) if alias=="qwen4" else [
@@ -195,7 +196,7 @@ def run_profile(folder, profile, model, revision, gpu, devices, version,
            "--port","18084",*flags]
     if alias=="qwen4":
         cmd.extend(["-ot","per_layer_token_embd=CPU"])
-    with (folder/"server.log").open("w") as log:
+    with (folder/"server.log").open("a") as log:
         server = sp.Popen(cmd,stdout=log,stderr=sp.STDOUT)
         try:
             start = time.monotonic()
@@ -212,40 +213,46 @@ def run_profile(folder, profile, model, revision, gpu, devices, version,
             time.sleep(1)
             if server.poll() is not None:
                 raise SystemExit("Servidor encerrou durante a inicialização")
-            if serve_only:
-                print(URL+"/v1/chat/completions",flush=True)
-                server.wait()
-                return
-            ask(0, alias)
-            with (folder/"gpu.csv").open("w") as trace:
-                monitor = sp.Popen(["nvidia-smi","--query-gpu=memory.used,utilization.gpu",
-                                    "--format=csv,noheader,nounits","-lms","500"],stdout=trace)
-                try:
-                    if items is None:
-                        results = [bench(n) for n in (1,2)]
-                    else:
-                        from scripts.tune_mmlu import measure
-                        n = TUNING[profile][1] if alias=="qwen4" else 2
-                        results = [measure(n, items, api, URL, alias)]
-                finally:
-                    monitor.terminate()
-                    monitor.wait()
-            samples = (folder/"gpu.csv").read_text().splitlines()
-            peak = max(int(row.split(",")[0]) for row in samples if row.split(",")[0].strip().isdigit())
-            report = dict(profile=profile,gpu=gpu,devices=devices,version=version,revision=revision,command=cmd,
-                          startup_seconds=startup,peak_total_vram_mib=peak,results=results)
-            (folder/"benchmark.json").write_text(json.dumps(report,indent=2))
-            for r in results:
-                print(r["concurrency"], "requisições concorrentes,",round(r["output_tokens_per_second"],2),"tokens/s")
-            print("Pico total de VRAM em MiB",peak)
-            if serve:
-                print(URL+"/v1/chat/completions",flush=True)
-                server.wait()
-            return report
+            yield server, cmd, startup
         finally:
             if server.poll() is None:
                 server.terminate()
                 server.wait()
+
+
+def run_profile(folder, profile, model, revision, gpu, devices, version,
+                serve=False, serve_only=False, items=None, alias="qwen4"):
+    with serving(folder,profile,model,alias) as (server,cmd,startup):
+        if serve_only:
+            print(URL+"/v1/chat/completions",flush=True)
+            server.wait()
+            return
+        ask(0, alias)
+        with (folder/"gpu.csv").open("w") as trace:
+            monitor = sp.Popen(["nvidia-smi","--query-gpu=memory.used,utilization.gpu",
+                                "--format=csv,noheader,nounits","-lms","500"],stdout=trace)
+            try:
+                if items is None:
+                    results = [bench(n) for n in (1,2)]
+                else:
+                    from scripts.tune_mmlu import measure
+                    n = TUNING[profile][1] if alias=="qwen4" else 2
+                    results = [measure(n, items, api, URL, alias)]
+            finally:
+                monitor.terminate()
+                monitor.wait()
+        samples = (folder/"gpu.csv").read_text().splitlines()
+        peak = max(int(row.split(",")[0]) for row in samples if row.split(",")[0].strip().isdigit())
+        report = dict(profile=profile,gpu=gpu,devices=devices,version=version,revision=revision,command=cmd,
+                      startup_seconds=startup,peak_total_vram_mib=peak,results=results)
+        (folder/"benchmark.json").write_text(json.dumps(report,indent=2))
+        for r in results:
+            print(r["concurrency"], "requisições concorrentes,",round(r["output_tokens_per_second"],2),"tokens/s")
+        print("Pico total de VRAM em MiB",peak)
+        if serve:
+            print(URL+"/v1/chat/completions",flush=True)
+            server.wait()
+        return report
 
 
 def comparison(reports):

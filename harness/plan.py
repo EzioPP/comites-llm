@@ -50,7 +50,7 @@ class Config(Strict):
     max_attempts: int = Field(default=3, ge=1)
     concurrency: int = Field(default=4, ge=1, le=64)
     neutral_control: bool = False
-    prompt_version: Literal["v1"] = "v1"
+    prompt_version: Literal["v1", "brief-v2"] = "v1"
 
 
 class Item(Strict):

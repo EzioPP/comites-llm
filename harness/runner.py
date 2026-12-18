@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import nullcontext
 import itertools
 import json
 import os
@@ -24,6 +25,11 @@ def request(cfg, model, q, task, history):
     messages = [
         {"role": "system", "content": f"Give a brief justification. End with FINAL: followed by {fmt}."},
         {"role": "user", "content": prompt}]
+    if cfg.prompt_version == "brief-v2":
+        messages[0]["content"] = (
+            "Give a short justification in at most two sentences (60 words total). "
+            "Do not repeat the options. End on a separate line with FINAL: followed by "
+            f"{fmt}. Use plain text without Markdown.")
     seed = int(digest([cfg.split_seed, task])[:7], 16)
     return dict(model=model.name, messages=messages, seed=seed,
                 temperature=cfg.temperature, max_tokens=cfg.max_tokens)
@@ -91,7 +97,9 @@ def model_batches(cfg, split, batch_items):
         yield waves
 
 
-async def run(cfg, items, split, root="runs", live=False, batch_items=None):
+async def run(cfg, items, split, root="runs", live=False, batch_items=None, activate=None):
+    if activate and not batch_items:
+        raise ValueError("Troca de servidor requer batch_items")
     if batch_items is not None and batch_items < 1:
         raise ValueError("batch_items deve ser positivo")
     models = {m.name: m for m in cfg.models}
@@ -147,9 +155,11 @@ async def run(cfg, items, split, root="runs", live=False, batch_items=None):
         for batch in batches:
             results = {}
             for group in batch:
-                async with asyncio.TaskGroup() as tasks:
-                    for task, deps in group:
-                        results[task] = tasks.create_task(call(task, deps, results))
+                context = activate(group[0][0].actor) if activate else nullcontext()
+                with context:
+                    async with asyncio.TaskGroup() as tasks:
+                        for task, deps in group:
+                            results[task] = tasks.create_task(call(task, deps, results))
     finally:
         db.close()
     return stats

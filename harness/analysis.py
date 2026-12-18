@@ -87,11 +87,14 @@ def report(directory):
             i, phase, members, actor, step, replica = json.loads(raw)
             t = Task(i, phase, tuple(members), actor, step, replica)
             data = json.loads(response)
-            val = extract(data["choices"][0]["message"]["content"], items[i])
+            choice = data["choices"][0]
+            val = (extract(choice["message"]["content"], items[i])
+                   if choice.get("finish_reason", "stop") == "stop" else None)
             answers[t] = val
             stat = quality[actor]
             stat["calls"] += 1
             stat["invalid"] += int(val is None)
+            stat["truncated"] += int(choice.get("finish_reason") == "length")
             stat["seconds"] += elapsed
             for k, v in (data.get("usage") or {}).items():
                 if isinstance(v, int):
