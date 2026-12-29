@@ -10,6 +10,7 @@ import urllib.request
 from pathlib import Path
 from graphlib import TopologicalSorter
 
+from . import providers
 from .plan import digest, encode, plan
 
 
@@ -30,6 +31,8 @@ def request(cfg, model, q, task, history):
             "Give a short justification in at most two sentences (60 words total). "
             "Do not repeat the options. End on a separate line with FINAL: followed by "
             f"{fmt}. Use plain text without Markdown.")
+    if model.name in providers.KEYS:
+        return providers.native_body(model.name, messages[0]["content"], prompt, cfg.max_tokens)
     seed = int(digest([cfg.split_seed, task])[:7], 16)
     return dict(model=model.name, messages=messages, seed=seed,
                 temperature=cfg.temperature, max_tokens=cfg.max_tokens)
@@ -103,8 +106,14 @@ async def run(cfg, items, split, root="runs", live=False, batch_items=None, acti
     if batch_items is not None and batch_items < 1:
         raise ValueError("batch_items deve ser positivo")
     models = {m.name: m for m in cfg.models}
+    keys = providers.require_keys(models) if live else {}
     if live:
         for m in models.values():
+            if m.name in keys:
+                provider = providers.KEYS[m.name]
+                if m.endpoint != providers.ENDPOINTS[provider] or m.key_env != provider:
+                    raise ValueError(f"Endpoint ou chave incompatível para {m.name}")
+                continue
             if not m.endpoint or (m.key_env and not os.getenv(m.key_env)):
                 raise ValueError(f"Endpoint ou chave ausente para {m.name}")
     db = setup(root, cfg, items, split, live)
@@ -128,7 +137,12 @@ async def run(cfg, items, split, root="runs", live=False, batch_items=None, acti
                 start = time.monotonic()
                 stats["calls"] += 1
                 try:
-                    data = await asyncio.to_thread(completion, m, payload) if live else simulate(q, payload)
+                    if not live:
+                        data = simulate(q, payload)
+                    elif m.name in keys:
+                        data = await asyncio.to_thread(providers.completion, payload, keys[m.name])
+                    else:
+                        data = await asyncio.to_thread(completion, m, payload)
                     raw = encode(data)
                 except Exception as exc:
                     with db:
@@ -155,7 +169,8 @@ async def run(cfg, items, split, root="runs", live=False, batch_items=None, acti
         for batch in batches:
             results = {}
             for group in batch:
-                context = activate(group[0][0].actor) if activate else nullcontext()
+                actor = group[0][0].actor
+                context = activate(actor) if activate and actor not in providers.KEYS else nullcontext()
                 with context:
                     async with asyncio.TaskGroup() as tasks:
                         for task, deps in group:

@@ -1,0 +1,16 @@
+effect,scope,items,pp,lo,hi
+total,all,250,-9.387,-10.747,-8.08
+total,text,218,-9.847,-11.284,-8.44
+total,letter,32,-6.25,-9.583,-2.917
+total,llama,250,-21.84,-24.88,-18.958
+total,no_llama,250,-3.16,-4.44,-1.96
+ballot,all,250,-5.947,-6.773,-5.173
+ballot,text,218,-5.933,-6.789,-5.076
+ballot,letter,32,-6.042,-8.333,-3.75
+ballot,llama,250,-14.48,-16.64,-12.32
+ballot,no_llama,250,-1.68,-2.28,-1.16
+influence,all,250,-3.44,-4.72,-2.24
+influence,text,218,-3.914,-5.291,-2.569
+influence,letter,32,-0.208,-3.333,2.917
+influence,llama,250,-7.36,-10.48,-4.4
+influence,no_llama,250,-1.48,-2.56,-0.44

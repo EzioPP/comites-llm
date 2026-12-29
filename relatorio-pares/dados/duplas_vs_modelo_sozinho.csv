@@ -1,0 +1,16 @@
+pair,first,second,reference,alone,r0,r1,r3,pp,lo,hi
+qwen4+qwen4,191,198,qwen4,194.5,201,201,204,3.8,0.4,7.2
+qwen4+gemma,193,165,qwen4,193.0,183,201,202,3.6,0.0,7.6
+qwen4+llama,193,91,qwen4,193.0,159,192,203,4.0,0.0,8.0
+qwen4+gpt-6-luna,196,208,gpt-6-luna,208.0,210,212,214,2.4,-0.8,5.6
+qwen4+claude-haiku-5-5,196,208,claude-haiku-5-5,208.0,202,206,208,0.0,-3.2,3.2
+gemma+gemma,168,167,gemma,167.5,172,176,176,3.4,-0.6,7.4
+gemma+llama,170,91,gemma,170.0,147,167,168,-0.8,-5.2,3.6
+gemma+gpt-6-luna,170,208,gpt-6-luna,208.0,190,199,203,-2.0,-5.6,1.2
+gemma+claude-haiku-5-5,165,208,claude-haiku-5-5,208.0,187,204,209,0.4,-3.6,4.4
+llama+llama,98,99,llama,98.5,111,91,105,2.6,-2.2,7.4
+llama+gpt-6-luna,106,208,gpt-6-luna,208.0,170,198,202,-2.4,-6.0,1.2
+llama+claude-haiku-5-5,106,205,claude-haiku-5-5,205.0,173,200,204,-0.4,-3.6,2.8
+gpt-6-luna+gpt-6-luna,210,206,gpt-6-luna,208.0,210,208,209,0.4,-1.4,2.4
+gpt-6-luna+claude-haiku-5-5,208,205,gpt-6-luna,208.0,208,211,209,0.4,-2.8,3.6
+claude-haiku-5-5+claude-haiku-5-5,207,206,claude-haiku-5-5,206.5,209,207,206,-0.2,-3.0,2.8

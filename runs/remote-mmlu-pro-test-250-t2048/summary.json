@@ -1,0 +1,24 @@
+{
+  "dataset": "mmlu_pro",
+  "sample_sha256": "4e56908b6a53a1d5bd5e18523efe4fe1dd659bb3abdbebc3cae88cd909f445f8",
+  "max_tokens": 2048,
+  "complete": true,
+  "models": {
+    "gpt-6-luna": {
+      "n": 250,
+      "correct": 151,
+      "wrong": 24,
+      "invalid": 75,
+      "truncated": 4,
+      "accuracy": 0.604
+    },
+    "claude-haiku-5-5": {
+      "n": 250,
+      "correct": 207,
+      "wrong": 39,
+      "invalid": 4,
+      "truncated": 4,
+      "accuracy": 0.828
+    }
+  }
+}

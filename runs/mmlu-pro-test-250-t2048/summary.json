@@ -1,0 +1,30 @@
+{
+  "sample_sha256": "4e56908b6a53a1d5bd5e18523efe4fe1dd659bb3abdbebc3cae88cd909f445f8",
+  "max_tokens": 2048,
+  "models": {
+    "qwen4": {
+      "n": 250,
+      "correct": 203,
+      "wrong": 46,
+      "invalid": 1,
+      "truncated": 0,
+      "accuracy": 0.812
+    },
+    "llama": {
+      "n": 250,
+      "correct": 96,
+      "wrong": 96,
+      "invalid": 58,
+      "truncated": 21,
+      "accuracy": 0.384
+    },
+    "gemma": {
+      "n": 250,
+      "correct": 165,
+      "wrong": 73,
+      "invalid": 12,
+      "truncated": 11,
+      "accuracy": 0.66
+    }
+  }
+}

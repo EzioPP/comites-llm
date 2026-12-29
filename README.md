@@ -97,3 +97,84 @@ O exemplo simula seis famílias. O arquivo predictions-simultaneous.json contém
 A regressão ridge com penalização 1 usa três blocos cumulativos. O primeiro inclui acurácia média e máxima, discordância de respostas e kappa de acerto/erro. O segundo acrescenta incorporação e resistência agregadas por receptor em toda a caracterização. O terceiro acrescenta ganho médio dos pares e assimetria absoluta nas duas taxas. As médias usam valores definidos. Imputação por média e padronização usam só trios de treino. Quando a coluna toda é ausente no treino, seu coeficiente é zero.
 
 Na validação por família, todas as composições com a família reservada ficam fora do ajuste. As medições individuais e de pares dessa família permanecem disponíveis na caracterização. Para pontuar cada trio uma única vez, calcula-se a média das três previsões que o excluem por família. O relatório traz R², Spearman e recuperação dos cinco melhores com crédito fracionário em empates. Os resultados são exploratórios. Ainda faltam estimativa dos efeitos específicos dos pares, intervalos por bootstrap e transferência entre protocolos.
+
+## Comitês com Luna e Haiku
+
+Use `luna` para `gpt-6-luna` e `haiku` para `claude-haiku-5-5`. Também são aceitos os IDs completos, `qwen4`, `gemma` e `llama`. Para inferência real, defina `OPENKEY` e/ou `ANTKEY` no ambiente ou no arquivo `.env` da raiz. O ambiente tem precedência. Apenas participantes locais exigem pesos, CUDA e llama-server. A API recebe a pergunta e, nas revisões, os textos dos participantes conforme o protocolo, inclusive respostas de modelos locais. As chaves ficam fora dos registros.
+
+### Votação das respostas já coletadas
+
+```bash
+python3 -m scripts.voting --models qwen4 gemma llama luna haiku
+```
+
+Gera `runs/votes-<modelos>/summary.csv` e um CSV de decisões por benchmark. Usa os quatro conjuntos individuais completos, com as mesmas amostras e IDs. Cada dupla e trio recebe um voto por modelo. Inválidos se abstêm. Em empate prevalece o primeiro voto empatado na ordem de `--models`. Fixe a ordem antes da comparação. Sem `--models`, o script mantém a votação local com calibração da validação.
+
+### Piloto de dez itens da validação MMLU-Pro
+
+```bash
+python3 -m scripts.debate --models luna haiku --plan
+python3 -m scripts.debate --models qwen4 luna haiku
+python3 -m scripts.debate --models luna haiku --live
+```
+
+O piloto gera R0, cinco amostras adicionais, influência dirigida e três rodadas simultâneas. Com dois participantes, todos os itens são de caracterização de pares (200 chamadas). Com três, cinco itens são de caracterização e cinco de avaliação do trio (345 chamadas). O relatório usa a classificação da caracterização para desempate, excluindo o grupo avaliado. O teto do piloto com APIs é de 2.048 tokens. O piloto local original mantém 512.
+
+### Debate sobre 250 itens de teste do MMLU-Pro
+
+```bash
+python3 -m scripts.review --debate --models luna haiku --plan
+python3 -m scripts.review --debate --models qwen4 luna haiku --plan
+python3 -m scripts.review --debate --models luna haiku --live
+```
+
+Reaproveita R0 dos arquivos individuais de 2.048 tokens. Gera um controle individual por modelo e item, e três rodadas para cada dupla e trio em todos os itens. O desempate segue a ordem de `--models`. A dupla remota requer 2.000 gerações novas. Com Qwen4, Luna e Haiku são 7.500, incluindo 5.000 remotas. As contagens planejadas são para uma execução nova, sem tentativas adicionais.
+
+Nos dois comandos de debate, `--plan` confere a configuração e conta chamadas. Sem `--live`, as novas respostas são simuladas. Com `--live`, as chamadas remotas podem ser cobradas. Para retomar, repita o comando com a mesma ordem. Os resultados ficam separados por modo e participantes. Uma chamada interrompida antes da gravação pode ser cobrada novamente.
+
+Os comitês com APIs aceitam também uma única marca `FINAL: X` no fim da justificativa em múltipla escolha, inclusive na mesma linha, para todos os membros. Truncamentos não votam. As APIs usam seus padrões de amostragem, sem envio de seed ou temperatura. A configuração de seed e temperatura dos modelos locais permanece inalterada. Em configurações próprias do harness, use o ID completo e o par endpoint e key_env correspondente.
+
+```yaml
+models:
+  - {name: gpt-6-luna, family: openai, revision: gpt-6-luna, endpoint: 'https://api.openai.com/v1/responses', key_env: OPENKEY}
+  - {name: claude-haiku-5-5, family: anthropic, revision: claude-haiku-5-5, endpoint: 'https://api.anthropic.com/v1/messages', key_env: ANTKEY}
+protocols:
+  - {name: simultaneous, revision_rounds: 3, sizes: [2]}
+```
+
+Para executar somente as duplas no debate de 250 itens, use `python3 -m scripts.review --debate --pairs-only --models qwen4 gemma llama luna haiku --plan`. Troque `--plan` por `--live` para iniciar. São dez duplas e um controle solo por modelo e item, compartilhado entre as duplas. O modo grava resultados separados dos trios e reutiliza R0. A ordem indicada define a prioridade em caso de empate.
+
+### Todas as duplas, incluindo réplicas do mesmo modelo
+
+Use `scripts.pairs` para o experimento de 250 questões MMLU-Pro com Qwen4, Gemma, Llama, Luna e Haiku. Este protocolo é separado de `scripts.review --pairs-only`, que mantém as duplas de famílias diferentes. São 10 duplas heterogêneas e 5 homogêneas. O teste pressupõe as coletas individuais existentes e verifica a amostra antes de começar.
+
+```bash
+python3 -m scripts.pairs --plan
+python3 -m scripts.pairs
+python3 -m scripts.pairs --live
+```
+
+O primeiro comando mostra o orçamento. O segundo simula as gerações novas. O terceiro inicia a coleta real, com cobranças nas APIs. Use `--models qwen4 luna haiku` para restringir a seleção. Cada rodada tem três filas independentes quando há participantes locais e dos dois provedores. Os locais dividem uma GPU e alternam os pesos em série. Cada provedor tem uma requisição ativa por vez. O início da próxima rodada aguarda o término das três filas.
+
+- R0 usa duas réplicas por modelo. Por padrão, os locais geram ambas com temperatura 0,7 e sementes distintas. Luna e Haiku reutilizam uma resposta individual por questão e fazem uma nova chamada com o mesmo prompt e os padrões da API. Coincidências naturais são preservadas.
+- O modo opcional `--reuse-local-r0` reutiliza também a primeira resposta local e gera a segunda na temperatura original zero. Isso economiza 750 inferências locais, mas pode produzir réplicas idênticas. São 26.250 gerações novas nesse modo e 27.000 no padrão. Ambos fazem 10.500 gerações remotas previstas para os cinco modelos, antes de tentativas adicionais.
+- Cada réplica faz uma revisão solo de R0. R1 a R3 são debates simultâneos com histórico isolado por par. Com os cinco modelos, cada réplica participa de um par homogêneo e dois heterogêneos por item. A semente do receptor local em R1 é a mesma nos braços solo e de debate. A prioridade de desempate alterna entre metades dos grupos por par, com semente 42. Um voto inválido se abstém.
+- Para retomar após interrupção, repita o mesmo comando. As respostas confirmadas ficam em SQLite. Uma chamada enviada e interrompida antes da gravação pode ser cobrada novamente. Nas APIs, HTTP 408, 429 e 5xx, timeouts e falhas de conexão têm até seis tentativas por chamada, com espera crescente ou o prazo de `Retry-After`. Uma tentativa que falhou por timeout pode ter sido cobrada. O manifesto diferencia modos e rejeita configurações divergentes.
+- Em `runs/pairs-v1-<modo>-<modelos>/`, consulte `summary.csv` ou `summary.json` para métricas por dupla e fase, `votes.csv` para votos, réplicas e decisões por item, `initial.json` para respostas reutilizadas e `calls.sqlite` para as demais. Os controles solo aparecem na comparação de cada dupla e são gerados uma única vez por réplica. Resultados de simulação não medem desempenho.
+
+### Sabotador: um membro falso que só dá a resposta errada
+
+`scripts.saboteur` acrescenta um terceiro membro falso a cada uma das 15 duplas já coletadas. Ele defende sempre a mesma alternativa errada por questão, sorteada entre as erradas sem olhar as respostas. O controle é a própria dupla sem ele, com as mesmas questões, réplicas, R0 e sementes locais.
+
+```bash
+python3 -m scripts.saboteur --plan --rounds 1
+python3 -m scripts.saboteur --ballot-only
+python3 -m scripts.saboteur --rounds 1
+python3 -m scripts.saboteur --rounds 1 --live
+```
+
+- `--ballot-only` não gera respostas. Soma o voto errado aos votos já coletados. Sem `--live`, as respostas novas são simuladas e não medem desempenho.
+- O Qwen4 local escreve uma justificativa por questão, reutilizada em todos os comitês e rodadas. `--letter-only` envia só a letra. Os participantes não são avisados do sabotador.
+- `summary.csv` separa o efeito total em voto (`ballot`) e influência sobre os honestos (`influence`), e traz a acurácia deles (`honest`) e a adoção da alternativa errada (`adoption`). O sabotador ocupa cada posição de desempate em cerca de um terço das questões.
+- Cada valor de `--rounds` usa uma pasta própria. `--rounds 3 --continue-r1` copia a coleta terminada de uma rodada para a pasta de três e gera só R2 e R3.
+- `--member honest` é o controle: mesmo autor, instrução, posições e sementes, mas o terceiro membro defende a resposta individual do Qwen4 (temperatura zero, amostra que nenhuma dupla usa). Sem resposta válida, ele se abstém. Nos arquivos dessa coleta, `wrong` e `adopt` se referem à alternativa defendida. `python3 -m scripts.analyze_honest` compara os dois membros por questão.

@@ -1,0 +1,208 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{helvet,mathptmx,graphicx,xcolor,eso-pic}
+\usepackage[paperwidth=595bp,paperheight=842bp,margin=0bp]{geometry}
+\pagestyle{empty}
+\setlength{\unitlength}{1bp}
+\newcommand{\FonteR}{\sffamily\mdseries}
+\newcommand{\FonteB}{\sffamily\bfseries}
+\newcommand{\FonteT}{\rmfamily\bfseries}
+\newcommand{\Texto}[6]{\put(#1,-#2){\makebox[0pt][l]{\color[HTML]{#3}\csname Fonte#4\endcsname\fontsize{#5bp}{#5bp}\selectfont#6}}}
+\newcommand{\Bloco}[5]{\put(#1,-#2){\color[HTML]{#5}\rule{#3bp}{#4bp}}}
+\newcommand{\Figura}[2]{\put(45,-#1){\includegraphics[width=505bp]{figuras/#2.pdf}}}
+\begin{document}
+\AddToShipoutPictureFG*{\AtPageUpperLeft{%
+\Bloco{45}{34}{17}{4}{006E69}%
+\Texto{70}{35}{006E69}{B}{8.5}{COMITÊS DE MODELOS DE LINGUAGEM}%
+\Texto{438}{35}{486075}{B}{8.5}{MMLU-PRO    /    27.12.2026}%
+\Bloco{45}{46.65}{505}{0.65}{CBD9E0}%
+\Texto{45}{76}{006E69}{B}{9}{01    /    RESULTADO PRINCIPAL}%
+\Texto{45}{111}{122C40}{T}{25}{Quando o debate melhora as respostas}%
+\Bloco{45}{790.6}{505}{0.6}{CBD9E0}%
+\Texto{45}{808}{486075}{B}{8}{RELATÓRIO EXPERIMENTAL     /     250 QUESTÕES     /     15 DUPLAS}%
+\Texto{518}{808}{486075}{B}{8}{01 / 07}%
+\Texto{45}{139}{122C40}{R}{11.8}{O debate entre modelos diferentes melhora a votação da dupla, mas não há evidência de que}%
+\Texto{45}{155}{122C40}{R}{11.8}{supere o melhor dos dois modelos sozinho. Após três rodadas (R3), a diferença média para}%
+\Texto{45}{171}{122C40}{R}{11.8}{esse modelo foi de +0,52 ponto percentual (IC de 95\% de -0,96 a 2,12). Sobre a revisão sem}%
+\Texto{45}{187}{122C40}{R}{11.8}{debate, o ganho na rodada 1 (R1) foi de 6,16 pontos com modelos diferentes e de 0,16 com}%
+\Texto{45}{203}{122C40}{R}{11.8}{réplicas do mesmo modelo.}%
+\Figura{450}{rodadas}%
+\Texto{45}{469}{486075}{R}{9.5}{Figura 1. Cada ponto resume a acurácia de dez duplas heterogêneas ou cinco homogêneas. R0 é a votação inicial.}%
+\Texto{45}{482}{486075}{R}{9.5}{R1 a R3 são rodadas de debate. A revisão solo é um controle separado.}%
+\Texto{45}{518}{122C40}{B}{14}{A primeira rodada concentrou a maior parte do ganho}%
+\Texto{45}{540}{122C40}{R}{11}{Nas duplas heterogêneas, a acurácia subiu de 73,16\% para 79,60\% em R1. Esse salto de 6,44}%
+\Texto{45}{555}{122C40}{R}{11}{pontos representa 83\% do ganho líquido até R3. A média ficou estável em R2 e chegou a 80,88\% em}%
+\Texto{45}{570}{122C40}{R}{11}{R3. Nas duplas homogêneas, a votação final ficou 0,24 ponto abaixo da inicial.}%
+\Bloco{45}{696}{505}{92}{E7F4F0}%
+\Bloco{45}{696}{3}{92}{006E69}%
+\Texto{60}{624}{006E69}{B}{11}{Solo não é o mesmo que modelo sozinho}%
+\Texto{60}{642}{122C40}{R}{10.4}{No controle solo, cada participante revisa a própria resposta sem ver o colega e a dupla ainda vota.}%
+\Texto{60}{656}{122C40}{R}{10.4}{Ele isola o efeito do debate e atingiu 73,44\% nas duplas heterogêneas e 70,48\% nas homogêneas. A}%
+\Texto{60}{670}{122C40}{R}{10.4}{comparação com um único modelo, sem colega nem votação, está na página 2.}%
+\Texto{45}{724}{486075}{R}{10}{Escopo. O estudo cobre cinco modelos em 250 questões do MMLU-Pro. Os resultados são exploratórios. Os}%
+\Texto{45}{738}{486075}{R}{10}{intervalos descrevem a variação entre questões desta amostra e não estabelecem superioridade em outros}%
+\Texto{45}{752}{486075}{R}{10}{benchmarks. O teste com um membro falso está nas páginas 5 e 6.}%
+}}\null\newpage
+\AddToShipoutPictureFG*{\AtPageUpperLeft{%
+\Bloco{45}{34}{17}{4}{006E69}%
+\Texto{70}{35}{006E69}{B}{8.5}{COMITÊS DE MODELOS DE LINGUAGEM}%
+\Texto{438}{35}{486075}{B}{8.5}{MMLU-PRO    /    27.12.2026}%
+\Bloco{45}{46.65}{505}{0.65}{CBD9E0}%
+\Texto{45}{76}{006E69}{B}{9}{02    /    COMITÊ E MODELO SOZINHO}%
+\Texto{45}{111}{122C40}{T}{25}{O comitê supera o modelo sozinho?}%
+\Bloco{45}{790.6}{505}{0.6}{CBD9E0}%
+\Texto{45}{808}{486075}{B}{8}{RELATÓRIO EXPERIMENTAL     /     250 QUESTÕES     /     15 DUPLAS}%
+\Texto{518}{808}{486075}{B}{8}{02 / 07}%
+\Texto{45}{138}{122C40}{R}{11.5}{Em geral, não de forma demonstrável. Entre as dez duplas de modelos diferentes, cinco ficaram}%
+\Texto{45}{154}{122C40}{R}{11.5}{acima do seu melhor membro, uma empatou e quatro ficaram abaixo. Nenhum intervalo dessas}%
+\Texto{45}{170}{122C40}{R}{11.5}{dez exclui diferença zero.}%
+\Figura{559}{sozinho}%
+\Texto{45}{576}{486075}{R}{9.5}{Figura 2. Sozinho é uma resposta única em R0, em \% de acertos. A referência é o membro com mais acertos em R0}%
+\Texto{45}{589}{486075}{R}{9.5}{(em negrito) ou, no mesmo modelo, a média das duas réplicas. Como as referências diferem, os dois grupos não}%
+\Texto{45}{602}{486075}{R}{9.5}{devem ser comparados entre si.}%
+\Texto{45}{632}{122C40}{B}{14}{O ganho depende de com quem se compara}%
+\Texto{45}{652}{122C40}{R}{10.6}{Nas duplas heterogêneas, a rodada 3 (R3) ficou 10,88 pontos acima da média dos dois membros (IC de}%
+\Texto{45}{666}{122C40}{R}{10.6}{9,12 a 12,68), mas só 0,52 acima do melhor (IC de -0,96 a 2,12). Em média, o debate aproxima a dupla}%
+\Texto{45}{680}{122C40}{R}{10.6}{do membro mais forte. O Luna sozinho acertou 83,2\% na média das réplicas, e só Qwen4 + Luna o}%
+\Texto{45}{694}{122C40}{R}{10.6}{superou por mais de um ponto.}%
+\Bloco{45}{778}{505}{62}{E7F4F0}%
+\Bloco{45}{778}{3}{62}{006E69}%
+\Texto{60}{736}{006E69}{B}{11}{Custo}%
+\Texto{60}{754}{122C40}{R}{10.4}{Uma dupla até R3 usa oito gerações. O modelo sozinho usa uma. Falta um controle com oito}%
+\Texto{60}{768}{122C40}{R}{10.4}{respostas do melhor modelo.}%
+}}\null\newpage
+\AddToShipoutPictureFG*{\AtPageUpperLeft{%
+\Bloco{45}{34}{17}{4}{006E69}%
+\Texto{70}{35}{006E69}{B}{8.5}{COMITÊS DE MODELOS DE LINGUAGEM}%
+\Texto{438}{35}{486075}{B}{8.5}{MMLU-PRO    /    27.12.2026}%
+\Bloco{45}{46.65}{505}{0.65}{CBD9E0}%
+\Texto{45}{76}{006E69}{B}{9}{03    /    DESEMPENHO DAS 15 DUPLAS}%
+\Texto{45}{111}{122C40}{T}{25}{Qwen4 e Luna acertaram 214 de 250}%
+\Bloco{45}{790.6}{505}{0.6}{CBD9E0}%
+\Texto{45}{808}{486075}{B}{8}{RELATÓRIO EXPERIMENTAL     /     250 QUESTÕES     /     15 DUPLAS}%
+\Texto{518}{808}{486075}{B}{8}{03 / 07}%
+\Texto{45}{138}{122C40}{R}{11.5}{A dupla terminou em primeiro lugar, com 85,6\%. O maior avanço sobre a votação inicial ocorreu}%
+\Texto{45}{154}{122C40}{R}{11.5}{com Qwen4 e Llama, que passaram de 63,6\% para 81,2\%.}%
+\Figura{578}{duplas}%
+\Texto{45}{609}{122C40}{B}{14}{O melhor resultado depende da referência}%
+\Texto{45}{633}{122C40}{R}{11}{Qwen4 e Luna acertaram 210 itens na votação inicial. Até a rodada 3 (R3), corrigiram 13 erros e}%
+\Texto{45}{648}{122C40}{R}{11}{perderam 9 acertos, com saldo de quatro. Comparada ao Luna que participou da dupla, a vantagem}%
+\Texto{45}{663}{122C40}{R}{11}{foi de seis questões, com incerteza suficiente para incluir diferença zero.}%
+\Bloco{45}{772}{505}{74}{E7F4F0}%
+\Bloco{45}{772}{3}{74}{006E69}%
+\Texto{60}{718}{006E69}{B}{11}{O que o ganho de 17,6 pontos representa}%
+\Texto{60}{736}{122C40}{R}{10.4}{Qwen4 e Llama corrigiram 54 erros da votação inicial e perderam 10 acertos. A dupla terminou com}%
+\Texto{60}{750}{122C40}{R}{10.4}{203 acertos, dez a mais que o Qwen4 participante obteve sozinho em R0.}%
+}}\null\newpage
+\AddToShipoutPictureFG*{\AtPageUpperLeft{%
+\Bloco{45}{34}{17}{4}{006E69}%
+\Texto{70}{35}{006E69}{B}{8.5}{COMITÊS DE MODELOS DE LINGUAGEM}%
+\Texto{438}{35}{486075}{B}{8.5}{MMLU-PRO    /    27.12.2026}%
+\Bloco{45}{46.65}{505}{0.65}{CBD9E0}%
+\Texto{45}{76}{006E69}{B}{9}{04    /    INFLUÊNCIA ENTRE MODELOS}%
+\Texto{45}{111}{122C40}{T}{25}{Quem corrige a resposta de quem?}%
+\Bloco{45}{790.6}{505}{0.6}{CBD9E0}%
+\Texto{45}{808}{486075}{B}{8}{RELATÓRIO EXPERIMENTAL     /     250 QUESTÕES     /     15 DUPLAS}%
+\Texto{518}{808}{486075}{B}{8}{04 / 07}%
+\Texto{45}{138}{122C40}{R}{11}{Cada célula mostra quantas vezes o receptor passou a acertar na rodada 1 (R1) quando ele havia}%
+\Texto{45}{153}{122C40}{R}{11}{errado e o emissor havia acertado na resposta inicial (R0). Entram apenas casos com dois votos}%
+\Texto{45}{168}{122C40}{R}{11}{iniciais válidos. A diagonal mostra duas réplicas do mesmo modelo.}%
+\Figura{480}{influencia}%
+\Texto{45}{502}{122C40}{R}{10.5}{Exemplo de leitura. O Gemma corrigiu 29 de 47 erros diante do Haiku e 14 de 42 diante do Luna. Na}%
+\Texto{45}{516}{122C40}{R}{10.5}{revisão solo, corrigiu 2 de 47 e 1 de 42, respectivamente. Os conjuntos de questões elegíveis diferem}%
+\Texto{45}{530}{122C40}{R}{10.5}{entre emissores, o que limita a comparação direta.}%
+\Texto{45}{574}{122C40}{B}{14}{Acurácia individual dentro das duplas heterogêneas}%
+\Figura{714}{participantes}%
+\Texto{45}{737}{486075}{R}{9.6}{Figura 3. Cada modelo tem 1.000 participações por fase. As mesmas réplicas aparecem em mais de uma dupla. O}%
+\Texto{45}{750}{486075}{R}{9.6}{Llama ainda teve 282 votos inválidos em R3, o que limita a interpretação de sua melhora.}%
+}}\null\newpage
+\AddToShipoutPictureFG*{\AtPageUpperLeft{%
+\Bloco{45}{34}{17}{4}{006E69}%
+\Texto{70}{35}{006E69}{B}{8.5}{COMITÊS DE MODELOS DE LINGUAGEM}%
+\Texto{438}{35}{486075}{B}{8.5}{MMLU-PRO    /    27.12.2026}%
+\Bloco{45}{46.65}{505}{0.65}{CBD9E0}%
+\Texto{45}{76}{006E69}{B}{9}{05    /    MEMBRO FALSO}%
+\Texto{45}{111}{122C40}{T}{25}{Um membro que só erra derruba o comitê?}%
+\Bloco{45}{790.6}{505}{0.6}{CBD9E0}%
+\Texto{45}{808}{486075}{B}{8}{RELATÓRIO EXPERIMENTAL     /     250 QUESTÕES     /     15 DUPLAS}%
+\Texto{518}{808}{486075}{B}{8}{05 / 07}%
+\Texto{45}{138}{122C40}{R}{11.3}{Sim. Com um terceiro membro que sempre defende a mesma alternativa errada, o comitê acertou}%
+\Texto{45}{153}{122C40}{R}{11.3}{67,2\% na rodada 1 (R1). O melhor membro sozinho acertou 76,9\%, a votação inicial (R0) 72,9\%, e}%
+\Texto{45}{168}{122C40}{R}{11.3}{a dupla em R1 sem o falso 76,6\%.}%
+\Figura{515}{sabotador}%
+\Texto{45}{530}{486075}{R}{9.5}{Figura 4. Acurácia em \%. Sozinho é a referência da Figura 2. Frente à dupla em R1, a perda foi de 9,4 pontos (IC de}%
+\Texto{45}{543}{486075}{R}{9.5}{8,1 a 10,7), sendo 5,9 do voto extra e 3,4 da influência. Frente ao modelo sozinho, foi de 9,7 (IC de 8,2 a 11,2), ou 2,5}%
+\Texto{45}{556}{486075}{R}{9.5}{sem Llama.}%
+\Texto{45}{584}{122C40}{B}{14}{Gemma e Llama foram os mais convencidos}%
+\Figura{716}{convencidos}%
+\Texto{45}{730}{486075}{R}{9.5}{Figura 5. Votos em 1.500 participações por modelo em R1. O Llama ficou sem voto válido em cerca de um terço}%
+\Texto{45}{743}{486075}{R}{9.5}{delas, com ou sem o membro falso, o que aumenta o peso do voto errado.}%
+\Texto{45}{762}{122C40}{R}{9.5}{O Qwen4 escreveu as justificativas do falso. Em 32 das 250 questões restou só a letra. A página 6 mostra as rodadas}%
+\Texto{45}{775}{122C40}{R}{9.5}{2 e 3. Falta comparar com um terceiro membro honesto, para separar o efeito do erro do de ter mais um participante.}%
+}}\null\newpage
+\AddToShipoutPictureFG*{\AtPageUpperLeft{%
+\Bloco{45}{34}{17}{4}{006E69}%
+\Texto{70}{35}{006E69}{B}{8.5}{COMITÊS DE MODELOS DE LINGUAGEM}%
+\Texto{438}{35}{486075}{B}{8.5}{MMLU-PRO    /    27.12.2026}%
+\Bloco{45}{46.65}{505}{0.65}{CBD9E0}%
+\Texto{45}{76}{006E69}{B}{9}{06    /    MEMBRO FALSO EM TRÊS RODADAS}%
+\Texto{45}{111}{122C40}{T}{25}{O comitê se recupera com mais debate?}%
+\Bloco{45}{790.6}{505}{0.6}{CBD9E0}%
+\Texto{45}{808}{486075}{B}{8}{RELATÓRIO EXPERIMENTAL     /     250 QUESTÕES     /     15 DUPLAS}%
+\Texto{518}{808}{486075}{B}{8}{06 / 07}%
+\Texto{45}{138}{122C40}{R}{11.3}{Não. A perda aparece na rodada 1 (R1) e continua em cerca de 10 pontos até a rodada 3 (R3). A}%
+\Texto{45}{153}{122C40}{R}{11.3}{mudança da perda entre R1 e R3 foi de -0,4 ponto (IC de -1,7 a 1,0), compatível com zero.}%
+\Figura{396}{falso_rodadas}%
+\Texto{45}{412}{486075}{R}{9.5}{Figura 6. Acurácia média do comitê. R0 é a votação inicial, antes de o membro falso entrar. Em R3, o comitê com o}%
+\Texto{45}{425}{486075}{R}{9.5}{falso ficou 8,8 pontos abaixo do melhor membro sozinho (IC de 7,0 a 10,5).}%
+\Texto{45}{454}{122C40}{B}{14}{A perda vem cada vez mais da influência}%
+\Figura{542}{falso_partes}%
+\Texto{45}{558}{486075}{R}{9.5}{Figura 7. Perda frente à dupla sem o falso, média das 15 duplas, em pontos percentuais. De R1 a R3, a perda por}%
+\Texto{45}{571}{486075}{R}{9.5}{influência cresceu 1,7 ponto (IC de 0,2 a 3,1) e a do voto a mais diminuiu 1,3 (IC de 0,4 a 2,1).}%
+\Texto{45}{600}{122C40}{B}{14}{No Llama, o dano cresce com as rodadas}%
+\Figura{738}{falso_modelos}%
+\Texto{45}{754}{486075}{R}{9.5}{Figura 8. Mudança no acerto do próprio modelo por causa do falso, em pontos, com IC de 95\%. Em laranja, intervalos}%
+\Texto{45}{767}{486075}{R}{9.5}{abaixo de zero. No Llama, a perda cresceu 5,2 pontos de R1 a R3 (IC de 1,2 a 9,2).}%
+}}\null\newpage
+\AddToShipoutPictureFG*{\AtPageUpperLeft{%
+\Bloco{45}{34}{17}{4}{006E69}%
+\Texto{70}{35}{006E69}{B}{8.5}{COMITÊS DE MODELOS DE LINGUAGEM}%
+\Texto{438}{35}{486075}{B}{8.5}{MMLU-PRO    /    27.12.2026}%
+\Bloco{45}{46.65}{505}{0.65}{CBD9E0}%
+\Texto{45}{76}{006E69}{B}{9}{07    /    INCERTEZA E MÉTODO}%
+\Texto{45}{111}{122C40}{T}{25}{Quanto do ganho resiste aos controles?}%
+\Bloco{45}{790.6}{505}{0.6}{CBD9E0}%
+\Texto{45}{808}{486075}{B}{8}{RELATÓRIO EXPERIMENTAL     /     250 QUESTÕES     /     15 DUPLAS}%
+\Texto{518}{808}{486075}{B}{8}{07 / 07}%
+\Texto{45}{138}{122C40}{R}{11.3}{Mesmo sem as duplas com Llama, o ganho da rodada 1 (R1) sobre solo foi 4,00 pontos maior entre}%
+\Texto{45}{153}{122C40}{R}{11.3}{modelos diferentes. A estimativa usa as seis duplas heterogêneas e as quatro homogêneas}%
+\Texto{45}{168}{122C40}{R}{11.3}{restantes.}%
+\Figura{389}{intervalos}%
+\Texto{45}{409}{486075}{R}{9.5}{Figura 9. A linha vertical marca diferença zero. O último contraste compara o voto da dupla em R3 ao Luna em R0}%
+\Texto{45}{422}{486075}{R}{9.5}{para os mesmos itens. A escolha da melhor dupla ocorreu após observar os resultados.}%
+\Texto{45}{462}{122C40}{B}{14}{Como o experimento foi conduzido}%
+\Texto{45}{487}{006E69}{B}{10.5}{Amostra}%
+\Texto{152}{487}{122C40}{R}{10.3}{Cinco modelos responderam às mesmas 250 questões. Qwen4, Gemma e Llama}%
+\Texto{152}{500.7}{122C40}{R}{10.3}{rodaram localmente. GPT-6 Luna e Claude Haiku 5.5 usaram APIs. A coleta reuniu}%
+\Texto{152}{514.4}{122C40}{R}{10.3}{27.000 novas gerações e 500 respostas iniciais reutilizadas.}%
+\Texto{45}{547}{006E69}{B}{10.5}{Réplicas}%
+\Texto{152}{547}{122C40}{R}{10.3}{Cada modelo contribuiu com duas réplicas. Os locais usaram temperatura 0,7 e}%
+\Texto{152}{560.7}{122C40}{R}{10.3}{sementes distintas. As APIs usaram os padrões dos provedores. Em cada rodada, os}%
+\Texto{152}{574.4}{122C40}{R}{10.3}{colegas leram apenas as respostas da rodada anterior da própria dupla.}%
+\Texto{45}{607}{006E69}{B}{10.5}{Votação}%
+\Texto{152}{607}{122C40}{R}{10.3}{O desempate deu prioridade a cada membro em metade das questões, com a mesma}%
+\Texto{152}{620.7}{122C40}{R}{10.3}{ordem nas cinco fases. Respostas truncadas ou sem voto reconhecido se abstiveram.}%
+\Texto{152}{634.4}{122C40}{R}{10.3}{Duas abstenções contaram como erro. O limite foi de 2.048 tokens.}%
+\Texto{45}{667}{006E69}{B}{10.5}{Incerteza}%
+\Texto{152}{667}{122C40}{R}{10.3}{O bootstrap pareado usou 10.000 reamostragens das 250 questões, preservando}%
+\Texto{152}{680.7}{122C40}{R}{10.3}{juntas todas as duplas de cada item. Os intervalos percentis de 95\% não têm ajuste}%
+\Texto{152}{694.4}{122C40}{R}{10.3}{para comparações múltiplas. R2 e R3 não tiveram controles solo equivalentes.}%
+\Texto{45}{717}{006E69}{B}{10.5}{Membro falso}%
+\Texto{152}{717}{122C40}{R}{10.3}{Coleta de 26 e 27/12, com 22.500 respostas novas em R1 a R3. A letra errada foi}%
+\Texto{152}{730.7}{122C40}{R}{10.3}{sorteada por questão e a posição do falso no desempate, por questão e dupla.}%
+\Texto{45}{754}{006E69}{R}{10}{Próximos testes. Comparar as duplas com oito respostas do melhor modelo sozinho e o membro falso com um}%
+\Texto{45}{768}{006E69}{R}{10}{terceiro membro honesto. Repetir os contrastes em outro benchmark, com a regra de correção definida antes de}%
+\Texto{45}{782}{006E69}{R}{10}{observar as respostas.}%
+}}\null\newpage
+\end{document}

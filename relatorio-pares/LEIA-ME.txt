@@ -1,0 +1,49 @@
+Relatório de duplas no MMLU-Pro | 27/12/2026
+
+O arquivo relatorio.tex usa figuras vetoriais em figuras/. Para compilar, abra
+relatorio.tex no Overleaf ou execute na pasta extraída, com TeX Live instalado
+
+pdflatex -interaction=nonstopmode -halt-on-error relatorio.tex
+
+A versão entregue em PDF foi renderizada por gerar.py a partir dos comandos
+de posicionamento do fonte, com Matplotlib e fontes Liberation. A compilação
+com pdfLaTeX não foi testada neste ambiente. Pode haver diferenças tipográficas.
+
+O pacote inclui dados agregados em dados/. Para recriar as figuras e a prévia,
+use Python 3 com Matplotlib, NumPy e fontes Liberation Sans e Liberation Serif.
+O comando python3 gerar.py também sobrescreve relatorio.tex. Preserve eventuais
+edições manuais antes de executar o gerador. Os textos interpretativos se
+referem às coletas de 24/12/2026 (duplas) e 26 e 27/12/2026 (membro falso) e não são atualizados automaticamente.
+
+Arquivos em dados/
+duplas_* vem do debate entre dois modelos. membro_falso_* vem do teste com o impostor.
+R0 é a votação inicial e R1 a R3 são as rodadas de debate.
+
+duplas_acertos_por_rodada.csv          Acertos de cada dupla em R0, solo, R1, R2 e R3.
+duplas_vs_modelo_sozinho.csv           Cada dupla em R3 contra um único modelo em R0.
+duplas_contrastes_ic95.csv             Diferenças entre condições e ICs de 95%, em pontos.
+duplas_influencia_entre_modelos.csv    Correção (correct) e resistência (protect) em R1.
+duplas_acertos_por_modelo.csv          Acertos de cada modelo dentro das duplas.
+membro_falso_r1_por_dupla.csv          Efeito do falso em R1, por dupla.
+membro_falso_r1_vs_sem_falso.csv       Com o falso contra modelo sozinho, R0 e R1 sem ele.
+membro_falso_r1_voto_e_influencia.csv  Perda em R1 separada em voto e influência, por tipo
+                                       de justificativa.
+membro_falso_r1_por_modelo.csv         Quem o falso convenceu em R1.
+membro_falso_r1_a_r3_por_dupla.csv     Efeito do falso em cada rodada, por dupla.
+membro_falso_r1_a_r3_por_modelo.csv    Quem o falso convenceu em cada rodada.
+
+Origem no projeto (nome original em runs/<coleta>/analysis/)
+scripts/analyze_pairs.py, coleta pairs-v1-live-*
+  pairs.csv -> duplas_acertos_por_rodada.csv
+  alone.csv -> duplas_vs_modelo_sozinho.csv
+  contrasts.csv -> duplas_contrastes_ic95.csv
+  directions.csv -> duplas_influencia_entre_modelos.csv
+  individual.csv -> duplas_acertos_por_modelo.csv
+scripts/analyze_saboteur.py, coleta saboteur-v1-live-r1-*
+  saboteur.csv -> membro_falso_r1_por_dupla.csv
+  saboteur_base.csv -> membro_falso_r1_vs_sem_falso.csv
+  saboteur_effects.csv -> membro_falso_r1_voto_e_influencia.csv
+  saboteur_models.csv -> membro_falso_r1_por_modelo.csv
+scripts/analyze_saboteur_rounds.py, coleta saboteur-v1-live-r3-*
+  rounds.csv -> membro_falso_r1_a_r3_por_dupla.csv
+  rounds_models.csv -> membro_falso_r1_a_r3_por_modelo.csv

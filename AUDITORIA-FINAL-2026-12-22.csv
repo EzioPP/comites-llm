@@ -1,0 +1,11 @@
+benchmark,modelo,questoes,acertos_originais,recuperadas,acertos_adicionais,acuracia_exploratoria_pct
+mmlu_pro,qwen4,250,203,0,0,81.2
+mmlu_pro,gemma,250,165,0,0,66.0
+mmlu_pro,llama,250,96,0,0,38.4
+mmlu_pro,gpt-6-luna,250,151,71,59,84.0
+mmlu_pro,claude-haiku-5-5,250,207,0,0,82.8
+gpqa_diamond,qwen4,198,151,0,0,76.26
+gpqa_diamond,gemma,198,101,0,0,51.01
+gpqa_diamond,llama,198,33,0,0,16.67
+gpqa_diamond,gpt-6-luna,198,142,13,12,77.78
+gpqa_diamond,claude-haiku-5-5,198,142,0,0,71.72

@@ -1,0 +1,6 @@
+model,n,correct_before,correct_after,wrong_before,wrong_after,invalid_before,invalid_after,pp,lo,hi
+qwen4,1500,1226,1224,35,54,0,2,-0.133,-1.533,1.2
+gemma,1500,1112,1056,56,140,0,0,-3.733,-5.6,-2.0
+llama,1500,591,520,50,203,534,524,-4.733,-7.733,-1.8
+gpt-6-luna,1500,1257,1253,23,26,18,23,-0.267,-1.2,0.6
+claude-haiku-5-5,1500,1238,1240,46,49,8,4,0.133,-1.133,1.4

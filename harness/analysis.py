@@ -6,6 +6,7 @@ from fractions import Fraction
 from itertools import combinations
 from pathlib import Path
 
+from .providers import KEYS
 from .plan import Config, Item, Task, encode, plan
 
 
@@ -54,6 +55,15 @@ def extract(text, q):
     return None
 
 
+def committee_extract(text, q):
+    """Also accept the audited single, terminal inline FINAL marker."""
+    value = extract(text, q)
+    if value is not None or not q.options or text.count("FINAL:") != 1:
+        return value
+    match = re.search(r"(?<!\w)(?:\*\*)?FINAL:[ \t]*([A-Z])(?:\*\*)?\s*\Z", text)
+    return normalize(match[1], q) if match else None
+
+
 def vote(values):
     counts = Counter(v for v in values if v is not None)
     if not counts:
@@ -75,6 +85,7 @@ def report(directory, output_dir=None):
     if None in gold.values():
         raise ValueError("Gabarito não suportado. Use letras ou números racionais.")
     names = [m.name for m in cfg.models]
+    parse = committee_extract if KEYS.keys() & set(names) else extract
     scores = defaultdict(Counter)
     influence = defaultdict(Counter)
     diversity = defaultdict(Counter)
@@ -93,7 +104,7 @@ def report(directory, output_dir=None):
             t = Task(i, phase, tuple(members), actor, step, replica)
             data = json.loads(response)
             choice = data["choices"][0]
-            val = (extract(choice["message"]["content"], items[i])
+            val = (parse(choice["message"]["content"], items[i])
                    if choice.get("finish_reason", "stop") == "stop" else None)
             answers[t] = val
             stat = quality[actor]
@@ -195,7 +206,8 @@ def report(directory, output_dir=None):
         s["accuracy"] = s["correct"]/s["n"]
         s["gain_pp"] = 100*(s["correct"]-s["best_correct"])/s["n"]
         s["debate_pp"] = 100*(s["correct"]-s["initial_correct"])/s["n"]
-    result = dict(extractor="choice-v3", live=manifest["live"], attempts=attempts, quality=quality,
+    extractor = "choice-v4-inline" if parse is committee_extract else "choice-v3"
+    result = dict(extractor=extractor, live=manifest["live"], attempts=attempts, quality=quality,
                   individual=[dict(split=k,model=m,accuracy=s["correct"]/s["n"],**s)
                               for (k,m),s in scores.items()],
                   diversity=[dict(members=ms,**s) for ms,s in diversity.items()],

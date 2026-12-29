@@ -43,12 +43,12 @@ def questions(root, api):
     return items, hashlib.sha256(raw).hexdigest()
 
 
-def measure(n, items, api, url, alias="qwen4"):
+def measure(n, items, api, url, alias="qwen4", *, offset=0, max_tokens=512, system=None):
     def one(entry):
         i, q = entry
         opts = [f"{chr(65+j)}. {s}" for j,s in enumerate(q.options)]
-        payload = dict(model=alias,temperature=0,seed=42+i,max_tokens=512,
-                       messages=[dict(role="system",content="Give a brief justification. End with FINAL: followed by one option letter."),
+        payload = dict(model=alias,temperature=0,seed=42+i,max_tokens=max_tokens,
+                       messages=[dict(role="system",content=system or "Give a brief justification. End with FINAL: followed by one option letter."),
                                  dict(role="user",content="\n".join([q.question,*opts]))])
         start = time.monotonic()
         data = api(url+"/v1/chat/completions",payload)
@@ -62,7 +62,7 @@ def measure(n, items, api, url, alias="qwen4"):
 
     start = time.monotonic()
     with concurrent.futures.ThreadPoolExecutor(n) as pool:
-        calls = list(pool.map(one,enumerate(items)))
+        calls = list(pool.map(one,enumerate(items, offset)))
     elapsed = time.monotonic()-start
     return metrics(n,calls,elapsed)
 

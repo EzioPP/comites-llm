@@ -42,7 +42,7 @@ class Config(Strict):
     source: str
     split_seed: int = 42
     characterization_fraction: float = Field(default=.5, gt=0, lt=1)
-    models: list[Model] = Field(min_length=3)
+    models: list[Model] = Field(min_length=2)
     protocols: list[Protocol] = Field(min_length=1)
     self_consistency_samples: int = Field(default=5, ge=1)
     temperature: float = Field(default=.7, ge=0)
@@ -75,8 +75,11 @@ def load(path):
     for p in cfg.protocols:
         if len(set(p.sizes)) != len(p.sizes) or (p.name == "short" and p.revision_rounds != 1):
             raise ValueError("Configuração de protocolo inválida")
-    if not any(p.name == "simultaneous" and set(p.sizes) == {2, 3} for p in cfg.protocols):
-        raise ValueError("Inclua o protocolo simultâneo para pares e trios")
+    required = {2} if len(cfg.models) == 2 else {2, 3}
+    if any(set(p.sizes) - required for p in cfg.protocols):
+        raise ValueError("Um trio exige pelo menos três modelos")
+    if not any(p.name == "simultaneous" and set(p.sizes) == required for p in cfg.protocols):
+        raise ValueError("Inclua o protocolo simultâneo para os tamanhos disponíveis")
     groups = defaultdict(list)
     for q in items:
         if cfg.dataset in ("mmlu_pro", "gpqa_diamond"):
@@ -87,6 +90,9 @@ def load(path):
         groups[q.group or q.id].append(q)
     if len(groups) < 2:
         raise ValueError("São necessários pelo menos dois grupos")
+    if len(cfg.models) == 2:
+        # Pair-only experiments use all groups for characterization.
+        return cfg, {q.id: q for q in items}, {q.id: True for q in items}
     rng = random.Random(cfg.split_seed)
     keys = sorted(groups)
     rng.shuffle(keys)

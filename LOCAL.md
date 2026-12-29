@@ -134,3 +134,85 @@ O ensaio usa o primeiro item de dez áreas distintas na ordem da amostra. Para r
 Foram concluídas 345 chamadas. A reanálise em `runs/debate10-v2/choice-v3/` preserva os arquivos originais. O extrator passou a aceitar a letra na linha imediatamente posterior a FINAL, recuperando 31 respostas do Llama. Restaram 16 respostas inválidas do Llama (seis truncadas), duas do Gemma e nenhuma do Qwen4, em 115 chamadas por modelo.
 
 O trio acertou 5/5 na avaliação, empatado com o Qwen4 e o voto inicial com desempate. A maioria estrita correta ocorreu em 2, 5, 4 e 4 itens nas rodadas 0 a 3. O campo correct_majority_by_round exige mais da metade dos membros corretos, mesmo quando há votos inválidos. O desempate usou o ranking obtido nos cinco itens de caracterização. Todos os pares acertaram 3/5 nessa divisão. A influência teve no máximo uma observação elegível por taxa e direção. Estes resultados servem como diagnóstico da execução.
+
+## Coleta individual de 250 questões de teste do MMLU-Pro
+
+No host com CUDA, internet, curl, llama-server e porta 18084 livre, execute na raiz do projeto
+
+```bash
+python -m scripts.baseline
+```
+
+O comando lê a divisão test em páginas do Hugging Face, exclui enunciados normalizados da validação local e seleciona 250 questões por rodízio entre áreas, com semente 42. Em runs/mmlu-pro-test-250/sample.json ficam os itens, o gabarito e o hash dos campos usados da fonte. Preserve essa amostra para a comparação com os debates.
+
+Qwen4 (9g-2), Llama e Gemma respondem individualmente em sequência, com dois slots por modelo. A configuração segue a avaliação individual de validação, com temperatura zero, limite de 512 tokens e semente 42 mais a posição a partir de zero. O extrator é o choice-v3. Respostas interrompidas ou sem alternativa válida contam como inválidas e entram no denominador da acurácia.
+
+A nova execução usa até 2.048 tokens de saída para todos os modelos. Primeiro roda as 28 questões de validação e depois as mesmas 250 questões de teste. Os resultados ficam em `runs/mmlu-pro-validation-28-t2048/` e `runs/mmlu-pro-test-250-t2048/`. A coleta anterior de 512 tokens em `runs/mmlu-pro-test-250/` permanece intacta. O comando não altera o piloto de debate nem os testes de ajuste de hardware.
+
+Cada subpasta de modelo recebe benchmark.json a cada par de respostas. Repita o comando após uma interrupção para retomar a coleta. O arquivo summary.json é atualizado ao concluir cada modelo. Confira que contém os três modelos com 250 respostas cada.
+
+O download guarda as páginas validadas em `runs/mmlu-pro-test-250/pages/` e espera dois segundos entre páginas novas. Em caso de HTTP 429, o script respeita o prazo de Retry-After ou aguarda 60, 120, 240 e depois 300 segundos por tentativa, com até oito novas tentativas por página. Se a coleta for interrompida, repita o comando na mesma pasta. A leitura recomeça na primeira página ausente. As versões anteriores sem cache de páginas precisam baixar novamente qualquer parte que tenha ficado apenas na memória.
+
+## Análises pareadas e revisão controlada
+
+As análises usam as coletas já salvas, mantêm o extrator original e escrevem os diagnósticos em subpastas de runs. Reproduza na raiz do projeto.
+
+```bash
+python -m scripts.audit_baseline
+python -m scripts.disagreements
+python -m scripts.diversity
+python -m scripts.voting
+python -m scripts.format_audit
+```
+
+Em `runs/mmlu-pro-test-250-t2048/disagreements/`, cases.json reúne as 18 oportunidades de correção e as 11 perdas frente ao Qwen4. patterns.csv mostra a composição das maiorias. summary.json contém a análise de sensibilidade. As marcações em flags.csv indicam possíveis problemas de enunciado. O item 481 depende de uma tabela ausente. Os itens 9790 e 11697 têm caracteres de controle. Os três continuam na análise principal.
+
+### Validação do formato
+
+Execute `python -m scripts.review --live` no host com CUDA e a porta 18084 livre. São 84 chamadas para testar uma justificativa de até 60 palavras e uma linha FINAL com uma única letra. Em `runs/review-v2-validation-28-live/summary.json`, compare os campos correct, invalid_responses e truncated de strict com initial por modelo. O teste altera tanto a instrução de concisão quanto o formato. O limite de saída permanece em 2.048 tokens. A validação tem apenas 28 questões e serve para identificar falhas de execução e regressões.
+
+### Revisão individual e debate
+
+Para executar a fase longa, use `python -m scripts.review --debate --live`. As 750 respostas individuais já coletadas a 2.048 tokens formam a rodada zero. A nova instrução da validação se aplica a todas as revisões. Cada modelo revisa sua resposta sozinho uma vez para controle (750 chamadas). Depois, cada dupla e o trio fazem três rodadas simultâneas nas 250 questões (6.750 chamadas). Um modelo ocupa a GPU por vez. A ordem de exibição dos dois colegas alterna a cada questão do trio. Todos os participantes de uma rodada recebem somente o histórico da rodada anterior de seu grupo.
+
+O servidor usa um único slot de 8.192 tokens no debate. Cada histórico individual inclui o voto registrado ou a marca de inválido. Textos acima de 1.500 bytes são representados pelos primeiros e últimos 750 bytes com uma indicação de corte. Nos registros iniciais, isso afeta 193 das 750 respostas. O procedimento testa trechos de justificativas com votos, o que limita a interpretação de efeitos sobre argumentos completos.
+
+Em `runs/review-v2-test-250-live/summary.json`, initial representa a votação inicial, solo a votação das revisões independentes e r1, r2 e r3 as votações após cada rodada. Os ganhos e perdas são pareados contra initial, exceto em r1_vs_solo, que compara a primeira rodada com solo e é a comparação principal para investigar a contribuição dos colegas. A revisão individual controla uma rodada apenas. O desempate segue a ordem de validação Qwen4, Gemma e Llama. Votos inválidos são abstenções. O grupo erra se todos se abstiverem.
+
+O arquivo calls.sqlite guarda as requisições e respostas para retomar com o mesmo comando. Para simular, omita --live. Os diretórios terminados em -sim usam respostas artificiais para verificar o fluxo e devem ser excluídos das análises de desempenho. As novas importações estão em [BENCHMARKS.md](BENCHMARKS.md).
+
+### Registro experimental de 19/12/2026 · concisão e formato
+
+Validação MMLU-Pro com as mesmas 28 questões, temperatura zero, 2.048 tokens de saída e dois slots. A instrução de 60 palavras também reforçou o formato FINAL. A comparação com o original mede as duas mudanças em conjunto.
+
+| Modelo | Acertos original → 60 palavras | Inválidas original → 60 | Tokens de saída original → 60 |
+| --- | --- | --- | --- |
+| Qwen4 | 24 → 25 | 0 → 0 | 5.471 → 1.463 |
+| Gemma | 19 → 17 | 0 → 0 | 9.686 → 2.036 |
+| Llama | 12 → 10 | 4 → 1 | 7.467 → 3.689 |
+| Total | 55 → 52 | 4 → 1 | 22.624 → 7.188 |
+
+Houve cinco novos acertos e oito perdas. As quatro respostas antes inválidas do Llama ficaram válidas e erradas. A questão 3 truncou na nova execução. A economia de 68,2% em tokens veio acompanhada de três acertos a menos. O tamanho da amostra limita a interpretação.
+
+A próxima validação muda somente o número de palavras solicitado de 60 para 200. O limite de palavras é uma instrução ao modelo. O teto de geração continua em 2.048 tokens. Execute no host com CUDA
+
+```bash
+python -m scripts.review --live --words 200
+```
+
+São 84 novas chamadas. O script grava em `runs/review-v2-200w-validation-28-live/` e gera `runs/prompt-comparison/through-200.csv`. Repita o comando para retomar. Use `python -m scripts.compare_prompts` para reler as medições. Compare por modelo os acertos, as inválidas, os truncamentos e o consumo. A hipótese é recuperar acertos do Gemma e do Llama mantendo a melhoria de formato. A rodada longa permanece separada.
+
+### Resultado da validação de 200 palavras em 19/12/2026
+
+As 84 chamadas reais terminaram. O Qwen4 acertou 24/28, o Gemma 19/28 e o Llama 12/28. Cada modelo igualou o próprio número de acertos do prompt original. Seis respostas passaram de erro para acerto e seis fizeram o caminho inverso. Houve duas inválidas do Llama, uma sem o campo final na questão 54 e uma truncada com repetição na questão 45.
+
+| Métrica | Original | 60 palavras | 200 palavras |
+| --- | ---: | ---: | ---: |
+| Acertos individuais agregados | 55/84 | 52/84 | 55/84 |
+| Inválidas | 4 | 1 | 2 |
+| Tokens de saída | 22.624 | 7.188 | 13.481 |
+| Maioria estrita correta | 20/28 | 18/28 | 21/28 |
+| Voto com desempate por Qwen4, Gemma e Llama nessa ordem | 23/28 | 22/28 | 23/28 |
+| Pelo menos um acerto | 25/28 | 25/28 | 25/28 |
+
+A instrução de 200 palavras economizou 40,4% dos tokens de saída frente ao original. É a candidata para um piloto de revisão com e sem colegas. Estes dados medem respostas independentes em 28 questões. Ainda falta medir o efeito durante o debate. O comando de debate permanece em 60 palavras. Comparação em `runs/prompt-comparison/through-200.csv`.

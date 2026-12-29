@@ -187,11 +187,13 @@ def profile_flags(profile):
 
 
 @contextmanager
-def serving(folder, profile, model, alias):
+def serving(folder, profile, model, alias, *, single_slot=False):
     folder.mkdir(parents=True, exist_ok=True)
     print("Perfil", profile, "em", folder, flush=True)
     flags = profile_flags(profile) if alias=="qwen4" else [
         "-c","8192","-np","2","-ngl","99","--reasoning","off"]
+    if single_slot:
+        flags[flags.index("-np")+1] = "1"
     cmd = ["llama-server","-m",str(model),"--alias",alias,"--host","127.0.0.1",
            "--port","18084",*flags]
     if alias=="qwen4":

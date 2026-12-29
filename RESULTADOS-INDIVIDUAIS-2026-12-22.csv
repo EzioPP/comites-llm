@@ -1,0 +1,26 @@
+benchmark,modelo,questoes,acertos,acuracia_pct,invalidas,truncadas
+MMLU-Pro,qwen4,250,203,81.2,1,0
+MMLU-Pro,gemma,250,165,66.0,12,11
+MMLU-Pro,llama,250,96,38.4,58,21
+MMLU-Pro,gpt-6-luna,250,151,60.4,75,4
+MMLU-Pro,claude-haiku-5-5,250,207,82.8,4,4
+GSM-Symbolic,qwen4,250,237,94.8,1,0
+GSM-Symbolic,gemma,250,221,88.4,3,0
+GSM-Symbolic,llama,250,189,75.6,11,3
+GSM-Symbolic,gpt-6-luna,250,232,92.8,4,0
+GSM-Symbolic,claude-haiku-5-5,250,238,95.2,1,1
+MATH 5 (racional),qwen4,250,209,83.6,27,21
+MATH 5 (racional),gemma,250,179,71.6,48,44
+MATH 5 (racional),llama,250,54,21.6,98,96
+MATH 5 (racional),gpt-6-luna,250,230,92.0,7,7
+MATH 5 (racional),claude-haiku-5-5,250,228,91.2,22,21
+GPQA Diamond,qwen4,198,151,76.26,6,4
+GPQA Diamond,gemma,198,101,51.01,27,27
+GPQA Diamond,llama,198,33,16.67,64,38
+GPQA Diamond,gpt-6-luna,198,142,71.72,40,26
+GPQA Diamond,claude-haiku-5-5,198,142,71.72,42,42
+Total,qwen4,948,800,84.39,35,25
+Total,gemma,948,666,70.25,90,82
+Total,llama,948,372,39.24,231,158
+Total,gpt-6-luna,948,755,79.64,126,37
+Total,claude-haiku-5-5,948,815,85.97,69,68
