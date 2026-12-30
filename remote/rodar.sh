@@ -4,7 +4,7 @@
 #   bash remote/rodar.sh          confere a máquina e mostra o orçamento, sem gerar nada
 #   bash remote/rodar.sh --live   roda tudo (cobra Luna, Haiku e Mistral); repita para retomar
 #
-# Opcionais: TRIOS="qwen4 gemma llama;qwen4 luna haiku"  ROUNDS=1 (rodadas do impostor)  SO=trios|impostor
+# Opcionais: TRIOS="qwen4 gemma llama;qwen4 luna haiku"  ROUNDS=1 (rodadas do impostor)  SO=trios|impostor  QWEN_CACHE_MIB=6144
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
@@ -71,8 +71,17 @@ if shutil.which("nvidia-smi"):
                           capture_output=True, text=True)
     print("GPU", done.stdout.strip())
     try:
-        if int(done.stdout.splitlines()[0].rsplit(",", 1)[1]) < 13500:
-            warnings.append("menos de 13,5 GB livres na GPU: o Qwen4 pode não caber")
+        vram = int(done.stdout.splitlines()[0].rsplit(",", 1)[1])
+        # Measured peak with a 9216 MiB cache: 13842 MiB, so about 4.6 GiB go to everything else.
+        cache = 9216 if vram >= 14100 else (vram-4900)//512*512
+        if cache < 2048:
+            errors.append(f"só {vram} MiB livres na GPU: feche programas (mínimo de uns 7 GB)")
+        else:
+            Path("runs/logs").mkdir(parents=True, exist_ok=True)
+            Path("runs/logs/qwen-cache-mib").write_text(str(cache))
+            print("Cache do Qwen4 na GPU:", cache, "MiB")
+            if cache < 9216:
+                warnings.append("cache menor que o usual (9216 MiB): o Qwen4 roda, porém mais devagar")
     except (IndexError, ValueError):
         warnings.append("não consegui ler a memória da GPU")
 else:
@@ -95,6 +104,8 @@ sys.exit(bool(errors) and sys.argv[1] == "1")
 PY
 [ $? -eq 0 ] || { echo "Corrija os erros acima antes de usar --live."; exit 1; }
 
+[ -n "${QWEN_CACHE_MIB:-}" ] || QWEN_CACHE_MIB=$(cat runs/logs/qwen-cache-mib 2>/dev/null)
+export QWEN_CACHE_MIB
 echo "== Orçamento"
 if [ "$SO" != impostor ]; then
   for t in "${GRUPOS[@]}"; do

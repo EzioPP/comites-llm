@@ -181,6 +181,8 @@ TUNING = {"8g-2": (8192,2), "8g-4": (8192,4), "9g-2": (9216,2),
 def profile_flags(profile):
     if profile in TUNING:
         mib, slots = TUNING[profile]
+        # Smaller GPUs: changes where experts are kept, not the weights.
+        mib = int(os.environ.get("QWEN_CACHE_MIB") or mib)
         return ["-c",str(4096*slots),"-np",str(slots),"-ngl","99",
                 "--cpu-moe","--moe-cache-mib",str(mib),"--reasoning","off"]
     return ["-c","8192","-np","2","-ngl","99",*PROFILES[profile]]

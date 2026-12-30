@@ -84,3 +84,13 @@ class QwenTests(unittest.TestCase):
             result = qwen4.bench(2)
         self.assertEqual(result["output_tokens_per_second"],60)
         self.assertEqual(result["calls_per_second"],.6)
+
+
+class CacheTests(unittest.TestCase):
+    def test_smaller_gpu_only_changes_the_cache(self):
+        with patch.dict(qwen4.os.environ, {"QWEN_CACHE_MIB": ""}):
+            usual = qwen4.profile_flags("9g-2")
+        with patch.dict(qwen4.os.environ, {"QWEN_CACHE_MIB": "6144"}):
+            small = qwen4.profile_flags("9g-2")
+        self.assertIn("9216", usual)
+        self.assertEqual(small, ["6144" if x == "9216" else x for x in usual])
