@@ -216,3 +216,20 @@ As 84 chamadas reais terminaram. O Qwen4 acertou 24/28, o Gemma 19/28 e o Llama 
 | Pelo menos um acerto | 25/28 | 25/28 | 25/28 |
 
 A instrução de 200 palavras economizou 40,4% dos tokens de saída frente ao original. É a candidata para um piloto de revisão com e sem colegas. Estes dados medem respostas independentes em 28 questões. Ainda falta medir o efeito durante o debate. O comando de debate permanece em 60 palavras. Comparação em `runs/prompt-comparison/through-200.csv`.
+
+## Especialistas em Llama 3.1 8B com PhantomWiki
+
+O ambiente de treino fica em `.venv-train` (Python 3.12, versões em `requirements-train.txt`), separado do harness. O SWI-Prolog foi extraído do pacote oficial do Arch em `.tools/swi`, sem instalação no sistema. `.tools/llama.cpp` tem os conversores do tag b12977, o mesmo do `llama-server` local. A base de treino é `unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit`, em `data/llama-3.1-8b-bnb-4bit`.
+
+```bash
+source .tools/env.sh
+.venv-train/bin/pw-generate -od data/phantom/u50-s1 --seed 1 --question-depth 6 --num-family-trees 1 --max-family-tree-size 50 --max-family-tree-depth 20 --article-format json --question-format json
+python3 -m scripts.specialists data/phantom/u50-s1
+.venv-train/bin/python -m scripts.train_specialist data/phantom/u50-s1/specialists --domain A
+.venv-train/bin/python -m scripts.train_specialist data/phantom/u50-s1/specialists --domain B
+.venv-train/bin/python .tools/llama.cpp/convert_lora_to_gguf.py --base data/llama-3.1-8b-config --outfile runs/specialist-u50-s1-A/adapter.gguf runs/specialist-u50-s1-A/adapter
+```
+
+O treino usa cerca de 12 GB de VRAM (a cópia int8 do Unsloth fica desligada, porque estoura os 16 GB) e dá uns 2 s por passo.
+
+O especialista A aprende família e amizade. O B aprende profissão, hobby e data de nascimento. `--domain AB` treina o controle que sabe tudo. O teste tem 293 perguntas diretas, com redação ausente do treino, e 420 cruzadas, que exigem um fato de cada lado. `report.json` traz a acurácia antes e depois. O acaso é 10%. `--max-steps 30 --eval-per-kind 16` faz um teste curto.

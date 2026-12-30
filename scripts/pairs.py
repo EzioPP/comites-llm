@@ -103,7 +103,7 @@ def infer(q, body, keys, live, stop):
             return generate(q, body, live, keys, committee_extract)
         except (OSError, HTTPException) as exc:
             code = getattr(exc, "code", None)
-            retry = code == 429 or (body["model"] in providers.KEYS and transient(exc))
+            retry = code == 429 or (body["model"] in (*providers.KEYS, *providers.WRITER_OPTIONS) and transient(exc))
             delay = (getattr(exc, "headers", None) or {}).get("Retry-After", "")
             if isinstance(exc, HTTPError):
                 exc.close()

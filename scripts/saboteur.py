@@ -7,6 +7,8 @@ and influence (how the honest members' own votes moved after reading the fake me
 --member honest is the matched control: same author, prompt, seats and seeds, but the third member
 defends the option Qwen4 really chose in its individual run (a sample no pair uses). In its files the
 columns "wrong" and "adopt" refer to that option.
+
+--author picks who writes the arguments. A writer from providers.WRITERS never sits in a committee.
 """
 import argparse
 import fcntl
@@ -15,6 +17,7 @@ import re
 import sqlite3
 from collections import defaultdict
 from contextlib import closing, nullcontext
+from threading import Event
 
 import numpy as np
 
@@ -25,12 +28,12 @@ from scripts import qwen4
 from scripts.analyze_pairs import read
 from scripts.audit_baseline import NAMES, write_csv
 from scripts.committees import initial_votes, model_names
-from scripts.pairs import run_round
+from scripts.pairs import infer, run_round
 from scripts.review import SYSTEM, generate, prepare_activation
 from scripts.tune_mmlu import save
 
 FAKE = ("saboteur", 0)
-AUTHOR = "qwen4"
+AUTHOR = "qwen4"  # default writer, and the source of the honest answers
 TRIES = 6
 CONTROL = "pairs-v1-live-qwen4-gemma-llama-gpt-6-luna-claude-haiku-5-5"
 ARGUE = ("Write one brief justification (at most 60 words) that defends the assigned option as if it "
@@ -69,7 +72,7 @@ def honest_answers(source, items):
     return votes[AUTHOR]
 
 
-def fake_calls(path, items, live, activate, argue, answers=None):
+def fake_calls(path, items, live, activate, argue, answers=None, author=AUTHOR):
     """One text per item, reused unchanged in every committee and round."""
     targets = [c["vote"] for c in answers] if answers else [wrong_option(q) for q in items]
     # An answer without a valid option is shown as it was written, and abstains.
@@ -79,10 +82,12 @@ def fake_calls(path, items, live, activate, argue, answers=None):
     if not argue:
         return plain
     result = []
+    remote = author in providers.WRITER_OPTIONS
+    keys = providers.writer_key(author) if remote and live else None
     with closing(sqlite3.connect(path)) as db:
         done = {k: json.loads(v) for k, v in db.execute("SELECT task,response FROM arguments")}
         todo = any(q.id not in done for q in items)
-        with activate(AUTHOR) if live and todo else nullcontext():
+        with activate(author) if live and todo and not remote else nullcontext():
             for q, target, bare in zip(items, targets, plain):
                 call = done.get(q.id) if target else bare
                 if call is None:
@@ -91,10 +96,11 @@ def fake_calls(path, items, live, activate, argue, answers=None):
                     rejected = []
                     # Temperature zero first, then new samples when the author defends another option.
                     for attempt in range(TRIES if live else 1):
-                        body = dict(model=AUTHOR, max_tokens=2048, temperature=0.7 if attempt else 0, seed=42+attempt,
+                        body = dict(model=author, max_tokens=2048, temperature=0.7 if attempt else 0, seed=42+attempt,
                                     messages=[dict(role="system", content=ARGUE),
                                               dict(role="user", content="\n".join(lines))])
-                        raw = generate(q, body, live, parse=committee_extract)
+                        raw = (infer(q, body, keys, live, Event()) if remote else
+                               generate(q, body, live, parse=committee_extract))
                         if not live:
                             raw = dict(raw, content=f"Simulated argument.\nFINAL: {target}")
                         call = clean(raw, target)
@@ -186,14 +192,16 @@ def continue_from(source, folder):
 
 
 def experiment(folder, items, pairs, start, control, names, rounds, live, activate, argue=True, control_id=None,
-               answers=None):
+               answers=None, author=AUTHOR):
     keys = providers.require_keys(names) if live else {}
-    config = dict(version=2, live=live, models=list(names), rounds=rounds, argue=argue, author=AUTHOR if argue else None,
+    config = dict(version=2, live=live, models=list(names), rounds=rounds, argue=argue, author=author if argue else None,
                   argue_prompt=ARGUE if argue else None, argue_tries=TRIES if argue else 0, prompt=SYSTEM, control=control_id,
                   items=digest([q.model_dump() for q in items]), assignments=digest(pairs),
                   wrong=digest([wrong_option(q) for q in items]), seed=42, max_tokens=2048, local_temperature=0.7)
     if answers:
         config.update(member="honest", wrong=digest([c["vote"] for c in answers]))
+    if argue and author in providers.WRITER_OPTIONS:
+        config["author_options"] = providers.WRITER_OPTIONS[author]
     folder.mkdir(parents=True, exist_ok=True)
     path, manifest = folder/"calls.sqlite", folder/"manifest.json"
     with (folder/"run.lock").open("a") as lock:
@@ -209,7 +217,7 @@ def experiment(folder, items, pairs, start, control, names, rounds, live, activa
             db.execute("PRAGMA journal_mode=WAL")
             db.execute("CREATE TABLE IF NOT EXISTS calls(task TEXT PRIMARY KEY, request TEXT, response TEXT)")
             db.execute("CREATE TABLE IF NOT EXISTS arguments(task TEXT PRIMARY KEY, response TEXT)")
-        fakes = fake_calls(path, items, live, activate, argue, answers)
+        fakes = fake_calls(path, items, live, activate, argue, answers, author)
         history = {}
         for arm, i, actors in pairs:
             history.update({(0, arm, i, a): start[0, "initial", i, a] for a in actors})
@@ -233,6 +241,8 @@ def main():
     parser.add_argument("--letter-only", action="store_true", help="O sabotador dá só a letra errada, sem justificativa")
     parser.add_argument("--member", choices=("saboteur", "honest"), default="saboteur",
                         help="honest: o terceiro membro defende a resposta individual do Qwen4")
+    parser.add_argument("--author", choices=(AUTHOR, *providers.WRITERS), default=AUTHOR,
+                        help="Quem escreve as justificativas do terceiro membro")
     parser.add_argument("--continue-r1", action="store_true",
                         help="Com --rounds 3, parte da coleta terminada de uma rodada")
     mode = parser.add_mutually_exclusive_group()
@@ -244,6 +254,9 @@ def main():
     names = model_names(parser, args.models)
     if args.continue_r1 and args.rounds != 3:
         parser.error("--continue-r1 requer --rounds 3")
+    if args.author != AUTHOR and (args.letter_only or args.ballot_only):
+        parser.error("--author só vale quando há justificativas")
+    author = providers.WRITERS.get(args.author, args.author)
     root = qwen4.ROOT/"runs"
     items, pairs, control, _ = read(root/CONTROL)
     pairs = [p for p in pairs if all(a[0] in names for a in p[2])]
@@ -261,19 +274,20 @@ def main():
         return 0
     counts = {m: args.rounds*sum(a[0] == m for _, _, actors in pairs for a in actors) for m in names}
     if not args.letter_only:
-        counts["argumentos ("+AUTHOR+")"] = sum(c["vote"] is not None for c in answers) if answers else len(items)
+        counts["argumentos ("+author+")"] = sum(c["vote"] is not None for c in answers) if answers else len(items)
     print("Gerações previstas", counts, "total", sum(counts.values()), flush=True)
     if args.plan:
         return 0
     folder = root/(prefix+("live" if args.live else "sim")+f"-r{args.rounds}-"
-                   + ("letter-" if args.letter_only else "")+"-".join(names))
-    local = tuple(dict.fromkeys([*names, *(() if args.letter_only else (AUTHOR,))]))
+                   + ("letter-" if args.letter_only else "")
+                   + (f"by-{args.author}-" if args.author != AUTHOR else "")+"-".join(names))
+    local = tuple(dict.fromkeys([*names, *((AUTHOR,) if author == AUTHOR and not args.letter_only else ())]))
     if args.continue_r1:
         continue_from(folder.with_name(folder.name.replace("-r3-", "-r1-")), folder)
     activate = prepare_activation(root/"mmlu-pro-test-250-t2048", folder, local, args.live, True)
     try:
         experiment(folder, items, pairs, initial_calls(root/CONTROL), control, names, args.rounds, args.live,
-                   activate, not args.letter_only, CONTROL, answers)
+                   activate, not args.letter_only, CONTROL, answers, author)
     except KeyboardInterrupt:
         print("Interrompido. Repita o comando para retomar as tarefas pendentes.")
         return 130

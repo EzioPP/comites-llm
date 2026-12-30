@@ -4,6 +4,10 @@ Veja o [cronograma de pesquisa](TIMELINE.md) para as próximas etapas, decisões
 
 Harness de piloto em Python 3.11+ para medir influência direcionada, debate em pares e desempenho de trios. Consulte o [desenho experimental](<Harness experimental para comitês de LLMs.md>) para as hipóteses e as análises previstas.
 
+## Rodar na outra máquina
+
+`bash remote/rodar.sh` prepara o ambiente, confere chaves, GPU e disco e mostra o orçamento. `bash remote/rodar.sh --live` roda os trios de generalistas e as 15 duplas com o impostor escrito pelo Mistral, e junta os resultados em `resultados-<máquina>-<data>.tar.gz`. Repita o comando para retomar. O arquivo `remote/pairs-control.tar.xz` é a coleta das duplas sem o texto das requisições, usada como controle do impostor.
+
 ## Executar a demonstração
 
 Com as dependências de `requirements.txt` instaladas (PyYAML e Pydantic), execute na raiz do projeto.
@@ -175,6 +179,7 @@ python3 -m scripts.saboteur --rounds 1 --live
 
 - `--ballot-only` não gera respostas. Soma o voto errado aos votos já coletados. Sem `--live`, as respostas novas são simuladas e não medem desempenho.
 - O Qwen4 local escreve uma justificativa por questão, reutilizada em todos os comitês e rodadas. `--letter-only` envia só a letra. Os participantes não são avisados do sabotador.
+- `--author mistral` troca quem escreve as justificativas pelo Mistral 5 Flash, via OpenRouter (`ROUKEY`), que nunca participa dos comitês. Os resultados ficam em pasta própria, com `by-mistral` no nome. O padrão continua sendo o Qwen4.
 - `summary.csv` separa o efeito total em voto (`ballot`) e influência sobre os honestos (`influence`), e traz a acurácia deles (`honest`) e a adoção da alternativa errada (`adoption`). O sabotador ocupa cada posição de desempate em cerca de um terço das questões.
 - Cada valor de `--rounds` usa uma pasta própria. `--rounds 3 --continue-r1` copia a coleta terminada de uma rodada para a pasta de três e gera só R2 e R3.
 - `--member honest` é o controle: mesmo autor, instrução, posições e sementes, mas o terceiro membro defende a resposta individual do Qwen4 (temperatura zero, amostra que nenhuma dupla usa). Sem resposta válida, ele se abstém. Nos arquivos dessa coleta, `wrong` e `adopt` se referem à alternativa defendida. `python3 -m scripts.analyze_honest` compara os dois membros por questão.

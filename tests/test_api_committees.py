@@ -107,6 +107,16 @@ class ApiCommittees(unittest.TestCase):
         self.assertEqual(sum(t[0] == "solo" for t in tasks), 5)
         self.assertTrue(all(t[0] == "solo" or len(t[0]) == 2 for t in tasks))
 
+    def test_trios_only_shared_solo(self):
+        names = ("qwen4", LUNA, HAIKU)
+        baseline = {n: [dict(content="previous", vote="A", finish="stop")] for n in names}
+        with redirect_stdout(io.StringIO()):
+            results = experiment(self.root, [self.item], baseline, True, False,
+                                 lambda _: nullcontext(), trios_only=True)
+        self.assertEqual([k for k in results["scores"] if k.startswith("r3-")], [f"r3-qwen4-{LUNA}-{HAIKU}"])
+        with closing(sqlite3.connect(self.root/"calls.sqlite")) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM calls").fetchone()[0], 3+9)
+
     def test_inline_and_invalid(self):
         self.assertEqual(committee_extract("Reason. **FINAL: A**", self.item), "A")
         for text in ("Reason. FINAL: Z", "FINAL: A or B", "Reason. FINAL: A FINAL: B"):

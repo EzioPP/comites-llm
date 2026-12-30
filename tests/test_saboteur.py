@@ -76,6 +76,19 @@ class SaboteurTests(unittest.TestCase):
         self.assertEqual(call["content"], "FINAL: "+saboteur.wrong_option(q))
         self.assertEqual(len(call["rejected"]), saboteur.TRIES)
 
+    def test_remote_writer_uses_its_own_key_and_no_gpu(self):
+        with closing(sqlite3.connect(self.root/"a.sqlite")) as db:
+            db.execute("CREATE TABLE arguments(task TEXT PRIMARY KEY, response TEXT)")
+        q, model = self.items[0], saboteur.providers.WRITERS["mistral"]
+        text = "Because.\nFINAL: "+saboteur.wrong_option(q)
+        data = dict(choices=[dict(message=dict(content=text), finish_reason="stop")])
+        with patch.object(saboteur.providers, "credentials", return_value={"ROUKEY": "dummy"}), \
+                patch.object(saboteur.providers, "write", return_value=data) as write:
+            call, = saboteur.fake_calls(self.root/"a.sqlite", [q], True, None, True, author=model)
+        self.assertEqual((call["content"], call["fallback"]), (text, False))
+        self.assertEqual((write.call_args.args[0]["model"], write.call_args.args[1]), (model, "dummy"))
+        self.assertNotIn(model, saboteur.providers.KEYS)
+
     def test_honest_member_defends_its_own_answer_or_abstains(self):
         items = self.items[:3]
         answers = [dict(content="x", vote="A"), dict(content="y", vote="C"), dict(content="no option", vote=None)]

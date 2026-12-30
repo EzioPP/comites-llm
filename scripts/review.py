@@ -55,6 +55,8 @@ def generate(q, body, live, keys=None, parse=extract):
         data = simulate(q, body)
     elif body["model"] in providers.KEYS:
         data = providers.completion(body, keys[body["model"]])
+    elif body["model"] in providers.WRITER_OPTIONS:
+        data = providers.write(body, keys[body["model"]])
     else:
         data = qwen4.api(qwen4.URL+"/v1/chat/completions",body)
     choice = data["choices"][0]
@@ -111,11 +113,12 @@ def summarize(items, calls, group, reference):
     return counts,rows
 
 
-def debate_groups(names, pairs_only):
-    return [g for g in groups_for(names) if not pairs_only or len(g) == 2]
+def debate_groups(names, pairs_only, trios_only=False):
+    size = 2 if pairs_only else 3 if trios_only else None
+    return [g for g in groups_for(names) if size in (None, len(g))]
 
 
-def experiment(folder, items, baseline, debate, live, activate, system=SYSTEM, *, pairs_only=False):
+def experiment(folder, items, baseline, debate, live, activate, system=SYSTEM, *, pairs_only=False, trios_only=False):
     # Model order fixes tie breaks before the debate.
     names = tuple(baseline)
     remote = [m for m in names if m in providers.KEYS]
@@ -129,6 +132,8 @@ def experiment(folder, items, baseline, debate, live, activate, system=SYSTEM, *
         config.update(extractor="choice-v4-inline", api_defaults=remote, version=3)
     if pairs_only:
         config["pairs_only"] = True
+    if trios_only:
+        config["trios_only"] = True
     manifest = folder/"manifest.json"
     if manifest.exists() and json.loads(manifest.read_text()) != json.loads(json.dumps(config)):
         raise ValueError("Manifesto alterado. Preserve a execução anterior.")
@@ -144,7 +149,7 @@ def experiment(folder, items, baseline, debate, live, activate, system=SYSTEM, *
         result["scores"][key] = score
         write_csv(folder/(key+".csv"), rows)
         save(folder/"summary.json",result)
-    groups = debate_groups(names, pairs_only) if debate else [names]
+    groups = debate_groups(names, pairs_only, trios_only) if debate else [names]
     previous = {g:baseline for g in groups}
     try:
         for group in groups if debate else [(m,) for m in names]:
@@ -211,6 +216,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--debate", action="store_true", help="Usar as 250 questões de teste e três rodadas")
     parser.add_argument("--pairs-only", action="store_true", help="Somente duplas, com controle solo compartilhado")
+    parser.add_argument("--trios-only", action="store_true", help="Somente trios, com controle solo compartilhado")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--live", action="store_true", help="Executar inferência real")
     mode.add_argument("--plan", action="store_true", help="Validar amostra e contar chamadas")
@@ -220,6 +226,8 @@ def main():
     args = parser.parse_args()
     if args.pairs_only and not args.debate:
         parser.error("--pairs-only requer --debate")
+    if args.trios_only and (not args.debate or args.pairs_only):
+        parser.error("--trios-only requer --debate e exclui --pairs-only")
     if args.models and not args.debate:
         parser.error("--models requer --debate")
     names = model_names(parser, args.models or NAMES)
@@ -232,9 +240,11 @@ def main():
     items, baseline = initial_votes(source, names)
     if args.debate and len(items) != 250:
         parser.error("Amostra MMLU-Pro incompleta")
+    if args.trios_only and len(names) < 3:
+        parser.error("--trios-only requer três modelos")
     # With exactly two models the original run already contains only that pair.
     pairs_only = args.pairs_only and len(names) > 2
-    groups = debate_groups(names, pairs_only)
+    groups = debate_groups(names, pairs_only, args.trios_only)
     counts = {m:len(items)*(1 + 3*sum(m in g for g in groups) if args.debate else 1)
               for m in names}
     print("Chamadas previstas", counts, "total", sum(counts.values()), flush=True)
@@ -244,11 +254,14 @@ def main():
     folder = root/(prefix+split+("-live" if args.live else "-sim"))
     if pairs_only:
         folder = folder.with_name(folder.name + "-pairs")
+    if args.trios_only:
+        folder = folder.with_name(folder.name + "-trios")
     if names != NAMES:
         folder = folder.with_name(folder.name + "-" + "-".join(names))
     activate = prepare_activation(source, folder, names, args.live, args.debate)
     print("Rodando",folder.name,"com",sum(counts.values()),"chamadas",flush=True)
-    experiment(folder,items,baseline,args.debate,args.live,activate,system,pairs_only=pairs_only)
+    experiment(folder,items,baseline,args.debate,args.live,activate,system,
+               pairs_only=pairs_only,trios_only=args.trios_only)
     if args.live and not args.debate:
         from scripts.compare_prompts import compare
         compare(root, items, baseline, (60,200) if args.words == 200 else (60,))
